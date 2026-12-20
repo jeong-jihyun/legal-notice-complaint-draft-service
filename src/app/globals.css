@@ -631,7 +631,7 @@ button.choice:disabled { opacity: 0.6; }
 
 /* 참고 법령 */
 .law-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-.law-title { color: var(--ink-2, #555); font-weight: 400; }
+.law-title { color: var(--muted); font-weight: 400; }
 .law-body { padding-left: 28px; }
 .law-sum { margin: 4px 0 0; font-size: 14px; line-height: 1.6; }
 .law-link { display: inline-flex; align-items: center; gap: 3px; margin-top: 4px; font-size: 13px; }
@@ -651,3 +651,11 @@ button.choice:disabled { opacity: 0.6; }
 .law-score-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; margin: 0 0 10px; padding: 8px 12px; border-radius: 10px; background: var(--gold-bg); font-size: 13px; line-height: 1.55; }
 .law-score-bar > span { flex: 1 1 220px; }
 .law-more { width: 100%; margin-top: 8px; }
+
+/* 홈: 기능 소개 */
+.feature-grid { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; grid-template-columns: 1fr; }
+.feature-item { display: flex; gap: 10px; align-items: flex-start; padding: var(--space-3) var(--space-4); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.feature-item svg { flex: none; color: var(--gold); margin-top: 2px; }
+.feature-item b { display: block; font-size: 15px; color: var(--title-ink); }
+.feature-item span span { display: block; font-size: 13px; color: var(--muted); margin-top: 2px; }
+@media (min-width: 600px) { .feature-grid { grid-template-columns: 1fr 1fr; } }

@@ -4,6 +4,12 @@ import Icon from "@/components/Icon";
 import RecentDocuments from "@/components/RecentDocuments";
 
 const STEPS = ["상황 고르기", "사건 적기", "초안 확인", "직접 발송"];
+const FEATURES = [
+  { t: "AI가 빠진 내용을 물어봐요", d: "답하면 문서에 바로 넣어 드려요" },
+  { t: "정식 서식과 검토 리포트", d: "등급·표현·맞춤법까지 한 번에 점검" },
+  { t: "참고 법령 추천", d: "원문 확인한 조문 + 내 사건 연관율" },
+  { t: "PDF 3부와 사건 관리", d: "발송 기록, 회신 기한 D-day" },
+];
 
 export default function Home() {
   return (
@@ -54,6 +60,18 @@ export default function Home() {
                 </li>
               ))}
             </ol>
+          </section>
+
+          <section className="section" aria-labelledby="feat">
+            <h2 id="feat" className="h2">이런 걸 도와드려요</h2>
+            <ul className="feature-grid">
+              {FEATURES.map((f) => (
+                <li key={f.t} className="feature-item">
+                  <Icon name="check" size={18} />
+                  <span><b>{f.t}</b><span>{f.d}</span></span>
+                </li>
+              ))}
+            </ul>
           </section>
         </div>
 

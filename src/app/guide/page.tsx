@@ -4,16 +4,18 @@ import Icon from "@/components/Icon";
 export const metadata: Metadata = { title: "이용안내 — 또박서류" };
 
 const DO = [
-  "직접 입력한 사실을 날짜 순서로 정리",
-  "날짜·금액·이름의 빠진 칸과 서로 다른 값 표시",
-  "거친 표현을 찾아 차분한 문장으로 바꿔 쓰기 제안",
-  "내용증명·행정민원 서식에 맞춘 초안 작성과 편집",
+  "육하원칙 질문과 AI 정리로 사건을 날짜 순서대로 정리",
+  "빠진 내용은 AI가 질문하고, 답하면 문서에 반영",
+  "정식 내용증명·민원신청서 서식으로 초안 작성",
+  "문서 검토 리포트(등급·사실 일치·표현·맞춤법)",
+  "원문을 확인한 참고 법령 추천과 AI 연관율 표시(고르는 건 직접)",
+  "PDF 3부 내려받기·인쇄, 발송 뒤 회신 기한 사건 관리",
 ];
 const DONT = [
   "권리·위법성·승소 가능성·법적 기한 판단",
   "법률상담, 소송 전략, 문서 대리 작성",
   "상대방 연락, 기관 접수, 우편 발송 대행",
-  "입력하지 않은 사실·법령·판례·금액 만들기",
+  "입력하지 않은 사실·금액, 확인되지 않은 법령·판례 만들기",
 ];
 const LINKS = [
   { name: "대한법률구조공단", desc: "무료 법률상담 안내", url: "https://www.klac.or.kr/" },
@@ -51,7 +53,7 @@ export default function GuidePage() {
             <li className="yes"><Icon name="check" size={18} />로그인 없이 사용하며, 작성한 문서는 이 기기의 브라우저에만 저장됩니다.</li>
             <li className="yes"><Icon name="check" size={18} />문서는 언제든 내 문서에서 하나씩 삭제할 수 있습니다.</li>
             <li className="no"><Icon name="x" size={18} />주민등록번호·계좌 비밀번호·인증번호는 입력하지 마세요.</li>
-            <li className="yes"><Icon name="check" size={18} />AI 문장 다듬기를 쓸 때만 해당 문장이 AI 서비스로 전송되며, 이 경우 화면에서 먼저 알려 드립니다.</li>
+            <li className="yes"><Icon name="check" size={18} />AI 기능을 누를 때만 이름·주소·연락처를 뺀 사건 내용이 Google Gemini로 전송되며, 화면에서 먼저 알려 드립니다.</li>
           </ul>
         </div>
       </section>
