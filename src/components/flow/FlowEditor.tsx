@@ -10,7 +10,7 @@ import AiOrganizer, { AiResult } from "./AiOrganizer";
 import DocPreview from "./DocPreview";
 import {
   Draft, EVIDENCE_PRESETS, EXAMPLES, Errors, PURPOSES, STEPS, draftTitle, emptyDraft, formatAmount,
-  readDoc, saveDraft, uid, validateStep, wCheck,
+  readDoc, reviewHints, saveDraft, uid, validateStep, wCheck,
 } from "@/lib/draft";
 import { checkTone, ToneIssue } from "@/lib/compose";
 import { TYPE_LABEL, loadDocs, saveDocs } from "@/lib/storage";
@@ -376,6 +376,15 @@ export default function FlowEditor({ id }: { id: string }) {
               육하원칙 중 <b>{missingW.map((m) => m.label).join("·")}</b> 칸이 비어 있어요. 꼭 필요하진 않지만 채우면 사건이 더 분명해져요.{" "}
               <button type="button" className="link-btn" onClick={() => goTo(1)}>채우러 가기</button>
             </p>
+          )}
+          {reviewHints(draft).length > 0 && (
+            <div className="hint-box">
+              <p className="tone-title" style={{ color: "#12306e" }}><Icon name="info" size={16} /> 확인해 주세요 (진행은 막지 않아요)</p>
+              <ul className="tone-list">
+                {reviewHints(draft).map((h) => <li key={h.key}>{h.message}</li>)}
+              </ul>
+              <button type="button" className="link-btn" onClick={() => goTo(1)}>사건 적기로 가기</button>
+            </div>
           )}
           {tone.length > 0 ? (
             <div className="tone-box">

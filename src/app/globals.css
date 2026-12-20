@@ -477,6 +477,7 @@ button.choice:disabled { opacity: 0.6; }
 .tone-warn { color: var(--warning); }
 .tone-info { color: #3b5590; }
 .check-card { margin: var(--space-4) 0; }
+.hint-box { margin-top: var(--space-3); background: var(--blue-50); border-radius: var(--radius-sm); padding: var(--space-3); }
 .tone-box { margin-top: var(--space-3); background: var(--warning-bg); border-radius: var(--radius-sm); padding: var(--space-3); }
 .tone-title { display: flex; gap: 6px; align-items: center; font-weight: 800; margin: 0 0 6px; color: #5c3700; }
 .tone-list { margin: 0; padding-left: 18px; font-size: 13px; }

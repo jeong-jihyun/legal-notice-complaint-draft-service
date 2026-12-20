@@ -192,3 +192,45 @@ export function sortedProgress(list: Fact[]) {
   const dated = filled.filter((f) => f.date && !f.dateUnknown).sort((a, b) => a.date.localeCompare(b.date));
   return [...dated, ...filled.filter((f) => !f.date || f.dateUnknown)];
 }
+
+/* ── 확인 필요 알림 (규칙 기반, 진행을 막지 않음) ─────────
+   다른 작업(2026-12-20 17:19 커밋)의 3단계 사전 검토 아이디어를 3화면 구조로 옮김. */
+export interface ReviewHint { key: string; message: string }
+
+function amountsIn(text: string): number[] {
+  const out: number[] = [];
+  const re = /(\d[\d,]*(?:\.\d+)?)\s*(억|만)?\s*원/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(text))) {
+    const n = parseFloat(m[1].replace(/,/g, ""));
+    if (Number.isNaN(n)) continue;
+    out.push(Math.round(m[2] === "억" ? n * 1e8 : m[2] === "만" ? n * 1e4 : n));
+  }
+  return out;
+}
+
+export function reviewHints(d: Draft): ReviewHint[] {
+  const hints: ReviewHint[] = [];
+  const filled = d.progress.filter((p) => p.text.trim());
+  const unknown = filled.filter((p) => p.dateUnknown || !p.date).length + (d.whenUnknown ? 1 : 0);
+  if (unknown) hints.push({ key: "unknown", message: `날짜를 모른다고 한 일이 ${unknown}건 있어요. 추측해서 채우지 말고 '날짜 미상'으로 두어도 괜찮아요.` });
+
+  if (d.whenDate && filled.some((p) => p.date && !p.dateUnknown && p.date < d.whenDate))
+    hints.push({ key: "order", message: "'그 뒤 있었던 일' 중에 처음 문제가 생긴 날보다 앞선 날짜가 있어요. 날짜를 다시 확인해 주세요." });
+
+  const norm = [d.what, ...filled.map((p) => p.text)].map((t) => t.trim().replace(/\s+/g, " ")).filter(Boolean);
+  if (new Set(norm).size !== norm.length) hints.push({ key: "dup", message: "같은 문장이 두 번 들어가 있어요. 중복인지 확인해 주세요." });
+
+  if (d.type === "certified" && /^\d+$/.test(d.request.amount)) {
+    const req = Number(d.request.amount);
+    const mentioned = amountsIn([d.what, d.damage, d.request.text, ...filled.map((p) => p.text)].join(" "));
+    if (mentioned.length && !mentioned.includes(req))
+      hints.push({ key: "amount", message: `요청 금액(${formatAmount(d.request.amount)})과 본문에 적은 금액이 달라요. 어느 쪽이 맞는지 확인해 주세요.` });
+  }
+
+  if (d.type === "certified" && d.who.trim() && d.receiver.name.trim()) {
+    const a = d.who.replace(/\s/g, ""), b = d.receiver.name.replace(/\s/g, "");
+    if (!a.includes(b) && !b.includes(a)) hints.push({ key: "name", message: `사건의 상대방('${d.who.trim()}')과 받는 사람('${d.receiver.name.trim()}')이 달라요. 같은 사람인지 확인해 주세요.` });
+  }
+  return hints;
+}
