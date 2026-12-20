@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import Icon from "@/components/Icon";
 import RecentDocuments from "@/components/RecentDocuments";
@@ -8,12 +9,15 @@ export default function Home() {
   return (
     <>
       <section className="hero" aria-labelledby="hero-title">
+        <div className="hero-text">
         <p className="eyebrow">내용증명 · 행정민원 초안 작성 도우미</p>
         <h1 id="hero-title">필요한 사실을 차근차근,<br />문서는 또박또박.</h1>
         <p>질문에 답하면 날짜·당사자·요청사항이 갖춰진 초안으로 정리해 드립니다.</p>
         <Link href="/write" className="btn btn-light">
           새 서류 작성 <Icon name="arrow" size={18} />
         </Link>
+        </div>
+        <Image className="hero-illust" src="/illust/hero.webp" alt="" width={900} height={547} priority />
       </section>
 
       <div className="page-wide-grid">
@@ -24,14 +28,14 @@ export default function Home() {
             </div>
             <div className="choice-grid">
               <Link href="/write" className="choice type-a">
-                <span className="choice-icon"><Icon name="letter" size={24} /></span>
+                <Image className="choice-illust" src="/illust/certified.webp" alt="" width={240} height={221} />
                 <span className="choice-body">
                   <span className="card-title" style={{ display: "block" }}>내용증명</span>
                   <span className="card-desc">보증금 반환·대금 지급 요청 등 상대방에게 보내는 문서</span>
                 </span>
               </Link>
               <Link href="/write" className="choice type-b">
-                <span className="choice-icon"><Icon name="building" size={24} /></span>
+                <Image className="choice-illust" src="/illust/civil.webp" alt="" width={240} height={194} />
                 <span className="choice-body">
                   <span className="card-title" style={{ display: "block" }}>일반 행정민원</span>
                   <span className="card-desc">생활 불편·시설 개선 등 기관에 내는 민원 문서</span>

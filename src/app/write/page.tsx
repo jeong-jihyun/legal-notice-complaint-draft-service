@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Icon from "@/components/Icon";
 
 export const metadata: Metadata = { title: "서류 작성 — 또박서류" };
@@ -6,7 +7,7 @@ export const metadata: Metadata = { title: "서류 작성 — 또박서류" };
 const TYPES = [
   {
     key: "certified",
-    icon: "letter" as const,
+    img: "/illust/certified.webp", h: 221,
     title: "내용증명",
     desc: "상대방에게 어떤 사실과 요청을 전했는지 남기는 문서",
     tags: ["보증금 반환 요청", "대금 지급 요청", "계약 관련 사실 통지"],
@@ -14,7 +15,7 @@ const TYPES = [
   },
   {
     key: "civil",
-    icon: "building" as const,
+    img: "/illust/civil.webp", h: 194,
     title: "일반 행정민원",
     desc: "기관에 불편 사항이나 개선 요청을 전하는 문서",
     tags: ["생활 불편", "시설 개선", "안전 위험 신고"],
@@ -31,7 +32,7 @@ export default function WritePage() {
       <div className="choice-grid" role="list">
         {TYPES.map((t) => (
           <div key={t.key} role="listitem" className={`choice ${t.key === "certified" ? "type-a" : "type-b"}`} style={{ cursor: "default" }}>
-            <span className="choice-icon"><Icon name={t.icon} size={24} /></span>
+            <Image className="choice-illust" src={t.img} alt="" width={240} height={t.h} />
             <span className="choice-body">
               <span className="card-title" style={{ display: "block" }}>{t.title}</span>
               <span className="card-desc" style={{ display: "block" }}>{t.desc}</span>

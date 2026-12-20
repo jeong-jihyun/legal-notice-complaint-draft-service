@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import Icon from "./Icon";
@@ -21,7 +22,7 @@ export default function DocList({ limit, allowDelete = false }: { limit?: number
   if (docs.length === 0) {
     return (
       <div className="card empty">
-        <div className="empty-icon"><Icon name="doc" size={28} /></div>
+        <Image className="empty-illust" src="/illust/empty.webp" alt="" width={320} height={331} />
         <p className="card-title" style={{ whiteSpace: "normal" }}>아직 작성한 문서가 없어요</p>
         <p className="card-desc">작성한 문서는 이 기기에만 저장되고, 여기에서 다시 열 수 있어요.</p>
         <Link href="/write" className="btn btn-primary">새 서류 작성</Link>
