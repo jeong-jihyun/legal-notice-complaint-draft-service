@@ -15,7 +15,7 @@ export interface Draft {
   purposeOther: string;
   // 사건 (육하원칙)
   who: string; // 누가 (상대방·원인 제공자)
-  whenDate: string; // 언제 — 처음 문제가 생긴 날
+  whenDate: string; // 언제 — 일이 시작된 날(계약일 또는 처음 문제가 생긴 날)
   whenUnknown: boolean;
   where: string; // 어디서
   what: string; // 무엇을 — 무슨 일이 있었나 (발단)
@@ -125,7 +125,7 @@ export function validateStep(d: Draft, step: number): Errors {
   }
   if (step === 1) {
     if (cert && blank(d.who)) e.who = "상대방이 누구인지 적어 주세요.";
-    if (!d.whenDate && !d.whenUnknown) e.when = "처음 문제가 생긴 날을 고르거나 '날짜 모름'에 표시해 주세요.";
+    if (!d.whenDate && !d.whenUnknown) e.when = "일이 시작된 날(계약일 등)을 고르거나 '날짜 모름'에 표시해 주세요.";
     if (!cert && blank(d.where)) e.where = "기관이 찾을 수 있게 장소를 적어 주세요.";
     if (blank(d.what)) e.what = "무슨 일이 있었는지 적어 주세요.";
     d.progress.forEach((f) => {
@@ -216,7 +216,7 @@ export function reviewHints(d: Draft): ReviewHint[] {
   if (unknown) hints.push({ key: "unknown", message: `날짜를 모른다고 한 일이 ${unknown}건 있어요. 추측해서 채우지 말고 '날짜 미상'으로 두어도 괜찮아요.` });
 
   if (d.whenDate && filled.some((p) => p.date && !p.dateUnknown && p.date < d.whenDate))
-    hints.push({ key: "order", message: "'그 뒤 있었던 일' 중에 처음 문제가 생긴 날보다 앞선 날짜가 있어요. 날짜를 다시 확인해 주세요." });
+    hints.push({ key: "order", message: "'그 뒤 있었던 일' 중에 일이 시작된 날보다 앞선 날짜가 있어요. 날짜를 다시 확인해 주세요." });
 
   const norm = [d.what, ...filled.map((p) => p.text)].map((t) => t.trim().replace(/\s+/g, " ")).filter(Boolean);
   if (new Set(norm).size !== norm.length) hints.push({ key: "dup", message: "같은 문장이 두 번 들어가 있어요. 중복인지 확인해 주세요." });

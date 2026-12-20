@@ -6,13 +6,13 @@ const MODELS = [process.env.GEMINI_MODEL, "gemini-3.5-flash-lite", "gemini-3.8-f
 
 const SCHEMA_HINT = `{
   "who": "상대방 또는 원인 제공자 (글에 있으면)",
-  "whenDate": "YYYY-MM-DD (글에 날짜가 정확히 있을 때만, 아니면 빈 문자열)",
+  "whenDate": "사건의 발단 날짜 YYYY-MM-DD — 계약일처럼 일이 시작된 날, 없으면 처음 문제가 생긴 날 (글에 정확한 날짜가 있을 때만, 아니면 빈 문자열)",
   "where": "장소",
-  "what": "처음 생긴 일(발단) 한두 문장",
+  "what": "발단 — 일이 시작된 사실(계약·거래·처음 생긴 문제) 한두 문장",
   "progress": [{ "date": "YYYY-MM-DD 또는 빈 문자열", "text": "그 뒤 있었던 일 한 문장" }],
   "why": "상대가 댄 이유나 원인 (글에 있으면)",
   "damage": "피해·불편 상황",
-  "request": "바라는 것",
+  "request": "상대방(또는 기관)에게 바라는 것을 '~해 주시기 바랍니다' 형태로",
   "amount": "요청 금액 숫자만 (글에 있으면)",
   "questions": ["빠졌거나 모호한 항목을 묻는 쉬운 질문, 최대 4개"]
 }`;

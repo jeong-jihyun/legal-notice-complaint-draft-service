@@ -191,7 +191,8 @@ export default function FlowEditor({ id }: { id: string }) {
             <TextInput id="who" value={draft.who} onChange={(v) => set("who", v)} placeholder={eg("who", cert ? "예: 집주인 김○○" : "예: 인근 공사 현장")} error={errors.who} hint="x" />
           </Field>
           <div className={`field${errors.when ? " has-error" : ""}`}>
-            <label className="label" htmlFor="whenDate">언제 · 처음 문제가 생긴 날<span className="req">필수</span></label>
+            <label className="label" htmlFor="whenDate">언제 · 일이 시작된 날<span className="req">필수</span></label>
+            <p className="hint">계약한 날이나 처음 문제가 생긴 날이에요. 그 뒤의 날짜는 아래 &lsquo;그 뒤 어떻게 됐나요&rsquo;에 적어 주세요.</p>
             <div className="date-row">
               <input id="whenDate" type="date" className="input input-date" value={draft.whenUnknown ? "" : draft.whenDate} disabled={draft.whenUnknown} onChange={(e) => set("whenDate", e.target.value)} />
               <label className="mini-check">
@@ -317,7 +318,7 @@ export default function FlowEditor({ id }: { id: string }) {
       ...(cert
         ? [{ ok: !!draft.sender.address.trim(), label: "보내는 사람 주소" }, { ok: !!draft.receiver.name.trim(), label: "받는 사람 이름" }, { ok: !!draft.receiver.address.trim(), label: "받는 사람 주소" }]
         : [{ ok: !!draft.sender.phone.trim(), label: "회신 받을 연락처" }]),
-      { ok: !!draft.whenDate || draft.whenUnknown, label: "처음 문제가 생긴 날" },
+      { ok: !!draft.whenDate || draft.whenUnknown, label: "일이 시작된 날" },
       { ok: !!draft.what.trim(), label: "무슨 일이 있었는지" },
       { ok: !!draft.request.text.trim(), label: "바라는 것" },
     ];
