@@ -101,7 +101,7 @@ export function validateStep(d: Draft, step: number): Errors {
       if (d.purpose === "other" && blank(d.purposeOther)) e.purposeOther = "어떤 내용인지 짧게 적어 주세요.";
       break;
     case 1:
-      if (!d.ack.scope || !d.ack.privacy || !d.ack.review) e.ack = "세 가지 안내를 모두 확인해 주세요.";
+      // 안내 확인은 사용자의 선택 사항이며 다음 단계 이동을 막지 않는다.
       break;
     case 2:
       if (blank(d.sender.name)) e["sender.name"] = cert ? "보내는 사람 이름을 적어 주세요." : "신청인 이름을 적어 주세요.";
