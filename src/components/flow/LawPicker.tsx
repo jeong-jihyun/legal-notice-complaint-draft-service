@@ -46,7 +46,8 @@ export default function LawPicker({ draft, onChange }: { draft: Draft; onChange:
       });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(ERR[j.error] || "AI 정리에 실패했어요. 잠시 뒤 다시 시도해 주세요.");
-      const items: Item[] = (j.items || []).map((x: Item) => ({ ...x, related: m.swapBack(x.related) }));
+      // 문서 서식에 맞게 이름 대신 '발신인·수신인'을 그대로 둔다.
+      const items: Item[] = j.items || [];
       setResult(items);
       const u: Record<string, boolean> = {};
       items.forEach((x) => { u[x.id] = !!x.related; });
