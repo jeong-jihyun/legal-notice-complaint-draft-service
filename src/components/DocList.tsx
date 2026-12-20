@@ -36,13 +36,13 @@ export default function DocList({ limit, allowDelete = false }: { limit?: number
       <ul className="list">
         {shown.map((d) => (
           <li key={d.id} className="list-item">
-            <span className="choice-icon" style={{ width: 40, height: 40 }}>
+            <span className={`choice-icon ${d.type === "certified" ? "icon-type-a" : "icon-type-b"}`} style={{ width: 40, height: 40 }}>
               <Icon name={d.type === "certified" ? "letter" : "building"} />
             </span>
-            <div className="list-item-body">
+            <Link href={`/write/flow?id=${d.id}`} className="list-item-body list-item-link">
               <div className="list-item-title">{d.title || "제목 없음"}</div>
               <div className="list-item-meta">{TYPE_LABEL[d.type]} · {formatDate(d.updatedAt)}</div>
-            </div>
+            </Link>
             <span className={`badge ${BADGE[d.status]}`}>{STATUS_LABEL[d.status]}</span>
             {allowDelete && (
               <button

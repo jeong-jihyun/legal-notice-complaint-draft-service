@@ -27,14 +27,14 @@ export default function Home() {
               <h2 id="types" className="h2">무엇을 작성할까요?</h2>
             </div>
             <div className="choice-grid">
-              <Link href="/write" className="choice type-a">
+              <Link href="/write?start=certified" className="choice type-a">
                 <Image className="choice-illust" src="/illust/certified.webp" alt="" width={240} height={221} />
                 <span className="choice-body">
                   <span className="card-title" style={{ display: "block" }}>내용증명</span>
                   <span className="card-desc">보증금 반환·대금 지급 요청 등 상대방에게 보내는 문서</span>
                 </span>
               </Link>
-              <Link href="/write" className="choice type-b">
+              <Link href="/write?start=civil" className="choice type-b">
                 <Image className="choice-illust" src="/illust/civil.webp" alt="" width={240} height={194} />
                 <span className="choice-body">
                   <span className="card-title" style={{ display: "block" }}>일반 행정민원</span>
