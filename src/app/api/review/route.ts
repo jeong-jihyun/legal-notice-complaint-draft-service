@@ -1,0 +1,84 @@
+// AI 검토: ① 초안의 미비한 점을 질문으로 돌려주고 ② 사용자 답변을 어느 칸에 넣을지 제안한다.
+// 이름·주소 같은 개인정보는 받지 않는다(클라이언트에서 빼고 보냄). 법률 판단은 하지 않는다.
+import { NextResponse } from "next/server";
+import { askGeminiJson, isoOrEmpty, statusOf, str } from "@/lib/gemini";
+
+const FIELDS = ["who", "where", "what", "why", "damage", "request"] as const;
+const FIELD_KO: Record<string, string> = { who: "누가(상대방)", where: "어디서", what: "무엇을(발단)", why: "왜(이유·원인)", damage: "피해", request: "요청", progress: "그 뒤 경과(날짜별)" };
+
+type Body = {
+  action?: "questions" | "apply";
+  docKind?: string;
+  situation?: string;
+  fields?: Record<string, unknown>;
+  documentText?: string;
+  qa?: { question: string; answer: string }[];
+  today?: string;
+};
+
+export async function POST(req: Request) {
+  let b: Body;
+  try { b = await req.json(); } catch { return NextResponse.json({ error: "bad_request" }, { status: 400 }); }
+  const doc = str(b.documentText, 6000);
+  if (doc.length < 30) return NextResponse.json({ error: "too_short" }, { status: 400 });
+  const kind = b.docKind === "civil" ? "행정기관에 내는 민원서" : "상대방에게 보내는 내용증명";
+  const fieldsJson = JSON.stringify(b.fields || {}).slice(0, 6000);
+
+  if (b.action === "apply") {
+    const qa = (b.qa || []).filter((x) => str(x.answer)).slice(0, 6).map((x) => ({ q: str(x.question, 300), a: str(x.answer, 800) }));
+    if (!qa.length) return NextResponse.json({ error: "no_answers" }, { status: 400 });
+    const prompt = `너는 ${kind} 작성을 돕는 편집 도우미다. 이용자가 질문에 답한 내용을 문서 입력칸에 반영할 수정안을 JSON으로만 만든다.
+규칙:
+- 이용자 답변과 기존 입력에 있는 사실만 쓴다. 새로운 사실·날짜·금액·이름·법령을 지어내지 않는다.
+- 기존 칸에 내용이 있으면 그 문장을 살려서 답변 내용을 자연스럽게 덧붙인 '완성 문장'을 newText로 준다(기존 사실을 빼지 않는다).
+- 날짜가 있는 새 사건(요청한 날, 통지한 날 등)은 progressAdd에 넣는다(date는 YYYY-MM-DD, 연도를 모르면 빈 문자열).
+- 차분한 존댓말 평서문(~했습니다/~바랍니다). 위협·비방·법적 단정은 쓰지 않는다.
+- 답변이 문서에 넣을 만한 내용이 아니면 수정안을 만들지 않는다.
+- 오늘 날짜: ${b.today || ""}.
+입력칸: who, where, what, why, damage, request (각각 ${FIELDS.map((f) => FIELD_KO[f]).join(", ")})
+형식:
+{ "patches": [{ "field": "who|where|what|why|damage|request", "newText": "칸에 들어갈 완성 문장", "reason": "어떤 답변을 반영했는지 짧게" }],
+  "progressAdd": [{ "date": "YYYY-MM-DD 또는 빈 문자열", "text": "한 문장", "reason": "짧게" }] }
+
+현재 입력칸(JSON): ${fieldsJson}
+질문과 답변: ${JSON.stringify(qa)}`;
+    const r = await askGeminiJson(prompt);
+    if (!r.ok) return NextResponse.json({ error: r.error }, { status: statusOf(r.error) });
+    const d = r.data as Record<string, unknown>;
+    const patches = Array.isArray(d.patches)
+      ? d.patches.slice(0, 8).map((p) => p as Record<string, unknown>)
+          .filter((p) => FIELDS.includes(p.field as (typeof FIELDS)[number]) && str(p.newText))
+          .map((p) => ({ field: p.field as string, newText: str(p.newText, 1200), reason: str(p.reason, 200) }))
+      : [];
+    const progressAdd = Array.isArray(d.progressAdd)
+      ? d.progressAdd.slice(0, 5).map((p) => p as Record<string, unknown>).filter((p) => str(p.text))
+          .map((p) => ({ date: isoOrEmpty(p.date), text: str(p.text, 500), reason: str(p.reason, 200) }))
+      : [];
+    return NextResponse.json({ patches, progressAdd });
+  }
+
+  const prompt = `너는 ${kind} 초안을 검토하는 도우미다. 법률 판단(위법성·승소 가능성·법적 기한·권리 유무)은 하지 않는다.
+목표: 문서를 읽는 사람이 사건을 정확히 이해하고, 나중에 사실을 확인할 수 있도록 '빠졌거나 모호한 사실'을 찾아 이용자에게 쉬운 말로 묻는다.
+살펴볼 것: 육하원칙(누가·언제·어디서·무엇을·어떻게·왜), 일이 시작된 근거(계약·거래 내용), 이미 요청하거나 통지한 날짜와 방법, 상대방의 답변, 피해의 구체적 내용(금액·기간), 요청이 구체적인지(무엇을·언제까지·어떤 방법으로), 금액·날짜가 서로 맞는지, 증거 자료와 본문이 연결되는지.
+규칙:
+- 질문은 최대 5개, 중요한 순서로. 이미 문서에 있는 내용은 묻지 않는다.
+- 이름·주소·연락처·주민번호·계좌번호는 묻지 않는다.
+- 각 질문에 왜 필요한지(why)와 답 예시(example)를 짧게 붙인다. 예시는 실제 사실처럼 단정하지 말고 '예: ~' 형태.
+- field는 답이 들어갈 칸: who, where, what, why, damage, request, progress 중 하나.
+- 문서가 충분하면 questions를 비우고 summary에 그렇게 적는다.
+형식:
+{ "summary": "초안 상태 한두 문장(칭찬·과장 없이)", "questions": [{ "field": "...", "question": "...", "why": "...", "example": "예: ..." }] }
+
+상황: ${str(b.situation, 100)}
+입력칸(JSON, 개인정보 제외): ${fieldsJson}
+초안 본문:
+"""${doc}"""`;
+  const r = await askGeminiJson(prompt, 0.3);
+  if (!r.ok) return NextResponse.json({ error: r.error }, { status: statusOf(r.error) });
+  const d = r.data as Record<string, unknown>;
+  const questions = Array.isArray(d.questions)
+    ? d.questions.slice(0, 5).map((q) => q as Record<string, unknown>).filter((q) => str(q.question))
+        .map((q, i) => ({ id: `q${i + 1}`, field: [...FIELDS, "progress"].includes(q.field as string) ? (q.field as string) : "what", question: str(q.question, 300), why: str(q.why, 300), example: str(q.example, 300) }))
+    : [];
+  return NextResponse.json({ summary: str(d.summary, 400), questions });
+}

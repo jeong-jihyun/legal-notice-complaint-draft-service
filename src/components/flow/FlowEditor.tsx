@@ -8,6 +8,7 @@ import Icon from "../Icon";
 import { Field, SensitiveNote, TextArea, TextInput } from "./Fields";
 import AiOrganizer, { AiResult } from "./AiOrganizer";
 import DocPreview from "./DocPreview";
+import AiReview, { Patch, ProgressAdd } from "./AiReview";
 import {
   Draft, EVIDENCE_PRESETS, EXAMPLES, Errors, PURPOSES, STEPS, draftTitle, emptyDraft, formatAmount,
   readDoc, reviewHints, saveDraft, uid, validateStep, wCheck,
@@ -138,6 +139,17 @@ export default function FlowEditor({ id }: { id: string }) {
         request: { ...d.request, text: pick(d.request.text, r.request), amount: cert ? pick(d.request.amount, r.amount) : d.request.amount },
         aiSource: source,
       };
+    });
+
+  const applyReview = (ps: Patch[], as: ProgressAdd[]) =>
+    update((d) => {
+      const n: Draft = { ...d, request: { ...d.request } };
+      ps.forEach((p) => {
+        if (p.field === "request") n.request.text = p.newText;
+        else n[p.field] = p.newText;
+      });
+      if (as.length) n.progress = [...d.progress, ...as.map((a) => ({ id: uid(), date: a.date, dateUnknown: !a.date, text: a.text }))];
+      return n;
     });
 
   /* ── 화면 ─────────────────────── */
@@ -401,6 +413,8 @@ export default function FlowEditor({ id }: { id: string }) {
             <p className="tone-ok"><Icon name="check" size={16} /> 욕설·위협·비방 표현이 없어요.</p>
           )}
         </section>
+
+        <AiReview draft={draft} onApply={applyReview} />
 
         <DocPreview draft={draft} />
       </>
