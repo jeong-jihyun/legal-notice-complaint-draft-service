@@ -19,7 +19,7 @@ const CHECKLIST: Record<string, string> = {
 
 type Body = {
   purpose?: string;
-  action?: "questions" | "apply";
+  action?: "questions" | "apply" | "polish";
   docKind?: string;
   situation?: string;
   fields?: Record<string, unknown>;
@@ -35,6 +35,28 @@ export async function POST(req: Request) {
   if (doc.length < 30) return NextResponse.json({ error: "too_short" }, { status: 400 });
   const kind = b.docKind === "civil" ? "행정기관에 내는 민원서" : "상대방에게 보내는 내용증명";
   const fieldsJson = JSON.stringify(b.fields || {}).slice(0, 6000);
+
+  if (b.action === "polish") {
+    const prompt = `너는 ${kind} 문장을 다듬는 편집 도우미다. 각 입력칸 문장을 문서에 어울리는 차분한 존댓말 평서문으로 다듬은 안을 JSON으로만 만든다.
+규칙:
+- 사실(날짜·금액·이름·장소·순서·횟수)은 한 글자도 바꾸거나 더하거나 빼지 않는다. 표현만 다듬는다.
+- 구어체(~했어요, ~줘요)는 문서체(~했습니다, ~주시기 바랍니다)로, 감정적·위협적·비방 표현은 중립적으로 바꾼다.
+- 이미 충분히 좋은 문장은 수정안을 만들지 않는다.
+- 법률 용어를 새로 넣거나 법적 판단을 하지 않는다.
+입력칸: who, where, what, why, damage, request
+형식: { "patches": [{ "field": "who|where|what|why|damage|request", "newText": "다듬은 문장", "reason": "무엇을 다듬었는지 짧게" }] }
+현재 입력칸(JSON): ${fieldsJson}`;
+    const r = await askGeminiJson(prompt, 0.2);
+    if (!r.ok) return NextResponse.json({ error: r.error }, { status: statusOf(r.error) });
+    const d = r.data as Record<string, unknown>;
+    const cur = (b.fields || {}) as Record<string, unknown>;
+    const patches = Array.isArray(d.patches)
+      ? d.patches.slice(0, 8).map((p) => p as Record<string, unknown>)
+          .filter((p) => FIELDS.includes(p.field as (typeof FIELDS)[number]) && str(p.newText) && str(p.newText) !== str(cur[p.field as string]))
+          .map((p) => ({ field: p.field as string, newText: str(p.newText, 1200), reason: str(p.reason, 200) }))
+      : [];
+    return NextResponse.json({ patches, progressAdd: [] });
+  }
 
   if (b.action === "apply") {
     const qa = (b.qa || []).filter((x) => str(x.answer)).slice(0, 6).map((x) => ({ q: str(x.question, 300), a: str(x.answer, 800) }));

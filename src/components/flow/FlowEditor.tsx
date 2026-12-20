@@ -9,6 +9,7 @@ import { Field, SensitiveNote, TextArea, TextInput } from "./Fields";
 import AiOrganizer, { AiResult } from "./AiOrganizer";
 import DocPreview from "./DocPreview";
 import AiReview, { Patch, ProgressAdd } from "./AiReview";
+import ExportPanel from "./ExportPanel";
 import {
   Draft, EVIDENCE_PRESETS, EXAMPLES, Errors, PURPOSES, STEPS, draftTitle, emptyDraft, formatAmount,
   readDoc, reviewHints, saveDraft, uid, validateStep, wCheck,
@@ -417,6 +418,16 @@ export default function FlowEditor({ id }: { id: string }) {
         <AiReview draft={draft} onApply={applyReview} />
 
         <DocPreview draft={draft} />
+
+        <ExportPanel
+          draft={draft}
+          ready={!Object.keys({ ...validateStep(draft, 1), ...validateStep(draft, 2) }).length}
+          onExported={() => {
+            const list = loadDocs();
+            const i = list.findIndex((x) => x.id === id);
+            if (i >= 0 && list[i].status !== "done") { list[i] = { ...list[i], status: "done", updatedAt: new Date().toISOString() }; saveDocs(list); }
+          }}
+        />
       </>
     );
   }

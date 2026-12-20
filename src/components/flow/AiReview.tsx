@@ -74,6 +74,20 @@ export default function AiReview({ draft, onApply }: { draft: Draft; onApply: (p
     } catch (e) { setErr((e as Error).message); } finally { setBusy(""); }
   };
 
+  const polish = async () => {
+    setBusy("questions"); setErr(""); setDone(""); setQuestions(null); setSummary("");
+    try {
+      const m = masked(draft);
+      const j = await call({ action: "polish", docKind: draft.type, fields: m.fields, documentText: m.text, today: today() });
+      const ps: Patch[] = (j.patches || []).map((p: Patch) => ({ ...p, newText: m.swapBack(p.newText) }));
+      setPatches(ps); setAdds([]);
+      const init: Record<string, boolean> = {};
+      ps.forEach((_, i) => (init[`p${i}`] = true));
+      setPick(init);
+      if (!ps.length) { setPatches(null); setDone("다듬을 문장이 없어요. 지금 문장으로 충분해요."); }
+    } catch (e) { setErr((e as Error).message); } finally { setBusy(""); }
+  };
+
   const apply = async () => {
     if (!questions) return;
     const qa = questions.filter((q) => !skipped[q.id] && (answers[q.id] || "").trim()).map((q) => ({ question: q.question, answer: answers[q.id] }));
@@ -109,16 +123,19 @@ export default function AiReview({ draft, onApply }: { draft: Draft; onApply: (p
       <div className="ai-review-head">
         <span className="ai-cta-icon"><Icon name="check" size={22} /></span>
         <div>
-          <h3 id="air" className="form-group-title" style={{ margin: 0 }}>AI 검토로 빠진 내용 채우기</h3>
-          <p className="hint" style={{ margin: "2px 0 0" }}>AI가 초안을 읽고 부족한 점을 질문해요. 답하면 문서에 넣을 문장을 제안해요.</p>
+          <h3 id="air" className="form-group-title" style={{ margin: 0 }}>AI로 완성도 높이기</h3>
+          <p className="hint" style={{ margin: "2px 0 0" }}>빠진 내용은 질문으로 채우고, 문장은 문서체로 다듬어요. 고른 것만 들어가요.</p>
         </div>
       </div>
 
       {!questions && !patches && (
         <>
-          <button type="button" className="btn btn-primary btn-block" onClick={review} disabled={!!busy}>
-            {busy === "questions" ? "AI가 초안을 읽는 중…" : done ? "다시 검토" : "AI 검토 받기"}
-          </button>
+          <div className="ai-actions" style={{ marginTop: 0 }}>
+            <button type="button" className="btn btn-primary" onClick={review} disabled={!!busy}>
+              {busy === "questions" ? "AI가 읽는 중…" : done ? "다시 검토" : "빠진 내용 검토"}
+            </button>
+            <button type="button" className="btn btn-outline" onClick={polish} disabled={!!busy}>문장 다듬기</button>
+          </div>
           <p className="ai-privacy"><Icon name="shield" size={14} /> 이름·주소·연락처는 빼고 사건 내용만 Google Gemini로 보내요. 법률 판단은 하지 않아요.</p>
         </>
       )}
@@ -190,7 +207,7 @@ export default function AiReview({ draft, onApply }: { draft: Draft; onApply: (p
             ))}
           </ul>
           <div className="ai-actions">
-            <button type="button" className="btn btn-outline" onClick={() => setPatches(null)}>답변 고치기</button>
+            <button type="button" className="btn btn-outline" onClick={() => setPatches(null)}>{questions ? "답변 고치기" : "닫기"}</button>
             <button type="button" className="btn btn-primary" onClick={confirmApply}>고른 내용 넣기</button>
           </div>
           <p className="hint" style={{ margin: "8px 0 0" }}>AI가 만든 문장도 사실과 다르면 사건 적기에서 직접 고쳐 주세요.</p>

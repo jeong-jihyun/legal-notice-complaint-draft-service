@@ -39,7 +39,7 @@ export default function DocPreview({ draft }: { draft: Draft }) {
         })}
       </article>
       <p className="hint" style={{ marginTop: 8 }}>
-        적어 주신 문장을 그대로 서식에 맞춰 넣었어요. 문장 다듬기·PDF 3부 내려받기는 다음 단계에서 열려요.
+        적어 주신 문장을 그대로 서식에 맞춰 넣었어요. 고칠 곳은 ‘사건 적기’나 위의 ‘AI로 완성도 높이기’에서 바꿀 수 있어요.
       </p>
     </section>
   );
