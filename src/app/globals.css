@@ -569,3 +569,39 @@ button.choice:disabled { opacity: 0.6; }
   body.printing .print-paper:last-child { break-after: auto; page-break-after: auto; }
   body.printing .topbar, body.printing .tabbar, body.printing .sidenav, body.printing .flow-actions { display: none !important; }
 }
+
+/* ── 문서 검토 리포트 ─────────────── */
+.report { background: var(--surface); border: 1px solid #d9d3c2; border-top: 4px solid var(--gold); border-radius: var(--radius); padding: var(--space-4); margin: var(--space-4) 0; }
+.report-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); margin-bottom: var(--space-3); }
+.report-kicker { margin: 0; font-size: 11px; letter-spacing: 0.14em; color: var(--gold); font-weight: 800; }
+.report-title { margin: 0; font-family: var(--serif); font-size: 18px; color: var(--title-ink); }
+.grade { display: flex; gap: var(--space-3); align-items: center; border-radius: var(--radius-sm); padding: var(--space-3) var(--space-4); margin-bottom: var(--space-3); }
+.grade-mark { width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; font-family: var(--serif); font-size: 26px; font-weight: 700; color: #fff; flex: none; }
+.grade-label { margin: 0; font-weight: 800; font-size: 16px; }
+.grade-desc { margin: 2px 0 0; font-size: 14px; }
+.grade-A { background: var(--success-bg); } .grade-A .grade-mark { background: var(--success); } .grade-A .grade-label { color: var(--success); }
+.grade-B { background: var(--gold-bg); } .grade-B .grade-mark { background: var(--gold); } .grade-B .grade-label { color: #7a5f22; }
+.grade-C { background: var(--danger-bg); } .grade-C .grade-mark { background: var(--danger); } .grade-C .grade-label { color: var(--danger); }
+.rep-strengths { list-style: none; margin: 0 0 var(--space-3); padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.rep-strengths li { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; background: var(--blue-50); color: var(--title-ink); padding: 4px 10px; border-radius: 999px; }
+.rep-rows { border-top: 1px solid var(--border); }
+.rep-row { border-bottom: 1px solid var(--border); }
+.rep-row summary { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); min-height: 48px; cursor: pointer; list-style: none; }
+.rep-row summary::-webkit-details-marker { display: none; }
+.rep-row summary::after { content: "›"; color: var(--muted); font-size: 20px; transition: transform .2s; margin-left: 6px; }
+.rep-row[open] summary::after { transform: rotate(90deg); }
+.rep-row-title { font-weight: 700; }
+.rep-score { margin-left: auto; font-size: 13px; font-weight: 700; color: var(--blue-700); }
+.rep-body { padding: 0 0 var(--space-3); }
+.rep-note { margin: 4px 0; font-size: 14px; line-height: 1.55; }
+.rep-note b { display: inline-block; font-size: 11px; background: #eef2f6; color: var(--muted); border-radius: 999px; padding: 1px 7px; margin-right: 6px; }
+.rep-fix { color: var(--success); }
+.spell-list { list-style: none; margin: 0 0 var(--space-2); padding: 0; }
+.spell-list li { padding: 6px 0; border-top: 1px dashed var(--border); }
+.spell-list li:first-child { border-top: 0; }
+.spell-list label { display: flex; align-items: center; gap: 8px; font-size: 15px; min-height: 36px; cursor: pointer; flex-wrap: wrap; }
+.spell-list input { width: 18px; height: 18px; accent-color: var(--blue-700); }
+.spell-list small { display: block; color: var(--muted); font-size: 12px; padding-left: 26px; }
+.spell-from { text-decoration: line-through; color: var(--danger); }
+.spell-to { color: var(--success); font-weight: 700; }
+.rep-caveat { margin: var(--space-3) 0 0; font-size: 12px; color: var(--muted); line-height: 1.6; }

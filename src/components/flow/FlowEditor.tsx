@@ -10,6 +10,7 @@ import AiOrganizer, { AiResult } from "./AiOrganizer";
 import DocPreview from "./DocPreview";
 import AiReview, { Patch, ProgressAdd } from "./AiReview";
 import ExportPanel from "./ExportPanel";
+import ReportPanel from "./ReportPanel";
 import {
   Draft, EVIDENCE_PRESETS, EXAMPLES, Errors, PURPOSES, STEPS, draftTitle, emptyDraft, formatAmount,
   readDoc, reviewHints, saveDraft, uid, validateStep, wCheck,
@@ -150,6 +151,21 @@ export default function FlowEditor({ id }: { id: string }) {
         else n[p.field] = p.newText;
       });
       if (as.length) n.progress = [...d.progress, ...as.map((a) => ({ id: uid(), date: a.date, dateUnknown: !a.date, text: a.text }))];
+      return n;
+    });
+
+  const applySpell = (fixes: { field: string; index: number; from: string; to: string }[]) =>
+    update((d) => {
+      const n: Draft = { ...d, request: { ...d.request }, progress: d.progress.map((p) => ({ ...p })) };
+      const filled = n.progress.filter((p) => p.text.trim());
+      fixes.forEach((f) => {
+        if (f.field === "progress") { const p = filled[f.index]; if (p) p.text = p.text.replace(f.from, f.to); }
+        else if (f.field === "request") n.request.text = n.request.text.replace(f.from, f.to);
+        else if (["who", "where", "what", "why", "damage"].includes(f.field)) {
+          const k = f.field as "who" | "where" | "what" | "why" | "damage";
+          n[k] = n[k].replace(f.from, f.to);
+        }
+      });
       return n;
     });
 
@@ -414,6 +430,8 @@ export default function FlowEditor({ id }: { id: string }) {
             <p className="tone-ok"><Icon name="check" size={16} /> 욕설·위협·비방 표현이 없어요.</p>
           )}
         </section>
+
+        <ReportPanel draft={draft} onSpellFix={applySpell} onGoEdit={() => goTo(1)} />
 
         <AiReview draft={draft} onApply={applyReview} />
 

@@ -19,7 +19,7 @@ const CHECKLIST: Record<string, string> = {
 
 type Body = {
   purpose?: string;
-  action?: "questions" | "apply" | "polish";
+  action?: "questions" | "apply" | "polish" | "report";
   docKind?: string;
   situation?: string;
   fields?: Record<string, unknown>;
@@ -35,6 +35,56 @@ export async function POST(req: Request) {
   if (doc.length < 30) return NextResponse.json({ error: "too_short" }, { status: 400 });
   const kind = b.docKind === "civil" ? "행정기관에 내는 민원서" : "상대방에게 보내는 내용증명";
   const fieldsJson = JSON.stringify(b.fields || {}).slice(0, 6000);
+
+  if (b.action === "report") {
+    const prompt = `너는 ${kind}를 보내기 전에 점검하는 문서 검토자다. 법률 판단(위법성·승소 가능성·법적 효력·법적 기한)은 하지 않고, 문서 자체의 완성도만 본다.
+점검 영역:
+1) facts(사실 일치): 날짜 순서, 금액·이름·장소가 문서 안에서 서로 맞는지, 육하원칙 빈칸, 모호한 표현(언제·얼마·누가가 불분명)
+2) tone(표현): 감정적·위협적·비방·단정 표현, 추측 표현, 구어체
+3) clarity(명확성): 요청이 구체적인지(무엇을·언제까지), 문장이 너무 길거나 중복되는지
+4) spelling(맞춤법·띄어쓰기): 국립국어원 한글 맞춤법·표준어 규정 기준. 입력칸 원문에 실제로 있는 틀린 부분만 from에 정확히 그대로 적고, to에 고친 형태를 적는다. 사실·의미는 바꾸지 않는다.
+규칙:
+- 각 영역 score는 0~10 정수. notes는 영역별 최대 3개, 각각 field(who|where|what|why|damage|request|progress|document), issue(무엇이 문제인지), fix(어떻게 고치면 좋은지)를 짧게.
+- grade: A(그대로 보내도 될 만큼 문서 완성도 높음), B(작은 보완 권장), C(꼭 보완 필요). verdict는 한 문장으로, 칭찬·과장 없이.
+- strengths: 잘된 점 최대 2개.
+- 법률 표현(적법·위법·의무·권리·효력·책임·소송·승소)을 쓰지 않는다. 개인정보를 요구하지 않는다.
+형식:
+{ "grade": "A|B|C", "verdict": "...", "strengths": ["..."],
+  "areas": { "facts": { "score": 0, "notes": [{ "field": "...", "issue": "...", "fix": "..." }] }, "tone": { "score": 0, "notes": [] }, "clarity": { "score": 0, "notes": [] } },
+  "spelling": [{ "field": "who|where|what|why|damage|request|progress", "index": 0, "from": "틀린 부분 원문 그대로", "to": "고친 형태", "why": "짧게" }] }
+(progress의 index는 경과 목록 순서, 0부터)
+
+입력칸(JSON, 개인정보 제외): ${fieldsJson}
+초안 본문:
+"""${doc}"""`;
+    const r = await askGeminiJson(prompt, 0.1);
+    if (!r.ok) return NextResponse.json({ error: r.error }, { status: statusOf(r.error) });
+    const d = r.data as Record<string, unknown>;
+    const LEGAL = /(적법|위법|불법|의무|권리|효력|책임|소송|승소|패소|법적)/;
+    const clean = (t: unknown, max = 300) => { const v = str(t, max); return LEGAL.test(v) ? "" : v; };
+    const area = (a: unknown) => {
+      const o = (a || {}) as Record<string, unknown>;
+      const score = Math.max(0, Math.min(10, Math.round(Number(o.score) || 0)));
+      const notes = Array.isArray(o.notes)
+        ? o.notes.slice(0, 3).map((n) => n as Record<string, unknown>).map((n) => ({ field: str(n.field, 20), issue: clean(n.issue), fix: clean(n.fix) })).filter((n) => n.issue)
+        : [];
+      return { score, notes };
+    };
+    const areas = (d.areas || {}) as Record<string, unknown>;
+    const SF = [...FIELDS, "progress"];
+    const spelling = Array.isArray(d.spelling)
+      ? d.spelling.slice(0, 15).map((x) => x as Record<string, unknown>)
+          .filter((x) => SF.includes(str(x.field, 20)) && str(x.from, 100) && str(x.to, 100) && str(x.from) !== str(x.to))
+          .map((x) => ({ field: str(x.field, 20), index: Math.max(0, Math.round(Number(x.index) || 0)), from: str(x.from, 100), to: str(x.to, 100), why: clean(x.why, 120) }))
+      : [];
+    const grade = ["A", "B", "C"].includes(str(d.grade, 1)) ? str(d.grade, 1) : "B";
+    return NextResponse.json({
+      grade, verdict: clean(d.verdict, 200),
+      strengths: Array.isArray(d.strengths) ? d.strengths.slice(0, 2).map((x) => clean(x, 120)).filter(Boolean) : [],
+      areas: { facts: area(areas.facts), tone: area(areas.tone), clarity: area(areas.clarity) },
+      spelling,
+    });
+  }
 
   if (b.action === "polish") {
     const prompt = `너는 ${kind} 문장을 다듬는 편집 도우미다. 각 입력칸 문장을 문서에 어울리는 차분한 존댓말 평서문으로 다듬은 안을 JSON으로만 만든다.
