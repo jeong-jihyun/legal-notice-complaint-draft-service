@@ -1,10 +1,10 @@
 /* 또박서류 — 디자인 토큰 (docs/design.md v3.0) */
 :root {
-  --navy-900: #17365d;
-  --navy-800: #1f4472;
-  --blue-700: #2463a6;
-  --blue-50: #eff6fc;
-  --bg: #f4f7fa;
+  --navy-900: #1d4ed8;
+  --navy-800: #1e40af;
+  --blue-700: #2563eb;
+  --blue-50: #eaf1ff;
+  --bg: #f3f7ff;
   --surface: #ffffff;
   --ink: #182230;
   --muted: #64748b;
@@ -16,23 +16,23 @@
   --danger: #b42318;
   --danger-bg: #fdecea;
 
-  /* 역할별 색 (테마가 덮어씀) */
-  --bar: var(--navy-900);
+  /* 역할별 색 — '맑은 블루' 확정 (2026-12-20) */
+  --bar: #2563eb;
   --bar-ink: #ffffff;
-  --hero-bg: var(--navy-900);
-  --hero-ink: #ffffff;
-  --hero-deco: rgba(255, 255, 255, 0.06);
-  --hero-btn-bg: #ffffff;
-  --hero-btn-ink: var(--navy-900);
-  --accent-a: var(--blue-700);   /* 내용증명 */
-  --accent-a-bg: var(--blue-50);
-  --accent-b: var(--blue-700);   /* 일반 행정민원 */
-  --accent-b-bg: var(--blue-50);
-  --step-1: var(--navy-900);
-  --step-2: var(--navy-900);
-  --step-3: var(--navy-900);
-  --step-4: var(--navy-900);
-  --notice-border: #cfe2f5;
+  --hero-bg: #dbe8ff;
+  --hero-ink: #12306e;
+  --hero-deco: rgba(37, 99, 235, 0.14);
+  --hero-btn-bg: #2563eb;
+  --hero-btn-ink: #ffffff;
+  --accent-a: #0284c7;   /* 내용증명 */
+  --accent-a-bg: #e0f2fe;
+  --accent-b: #c47a00;   /* 일반 행정민원 */
+  --accent-b-bg: #fff3d6;
+  --step-1: #2563eb;
+  --step-2: #0284c7;
+  --step-3: #c47a00;
+  --step-4: #1d4ed8;
+  --notice-border: #c7d9ff;
 
   --space-1: 4px;
   --space-2: 8px;
@@ -124,7 +124,7 @@ button { font-family: inherit; }
 .tab-icon { width: 44px; height: 28px; border-radius: 999px; display: grid; place-items: center; }
 
 /* ── 공통 요소 ──────────────────── */
-.h1 { font-size: 22px; line-height: 1.35; font-weight: 800; letter-spacing: -0.02em; margin: 0 0 var(--space-2); color: var(--navy-900); }
+.h1 { font-size: 22px; line-height: 1.35; font-weight: 800; letter-spacing: -0.02em; margin: 0 0 var(--space-2); color: var(--hero-ink); }
 .h2 { font-size: 17px; font-weight: 800; margin: 0 0 var(--space-3); color: var(--ink); letter-spacing: -0.01em; }
 .lead { color: var(--muted); margin: 0 0 var(--space-5); }
 .section { margin-top: var(--space-6); }
@@ -281,58 +281,3 @@ button { font-family: inherit; }
   .choice-grid.three { grid-template-columns: repeat(3, 1fr); }
   .page-wide-grid .choice-grid { grid-template-columns: 1fr 1fr; }
 }
-
-/* ── 색상 샘플 테마 (선택 전 비교용) ───────── */
-[data-theme="mint"] {
-  --navy-900: #17365d; --navy-800: #1f4472; --blue-700: #0e8f7c; --blue-50: #e6f6f3; --bg: #f1f7f8;
-  --hero-bg: #17365d; --hero-deco: rgba(15, 163, 139, 0.28); --hero-btn-ink: #17365d;
-  --accent-a: #0e8f7c; --accent-a-bg: #e2f5f1; --accent-b: #d9692a; --accent-b-bg: #fdeee3;
-  --step-1: #0e8f7c; --step-2: #d9692a; --step-3: #2463a6; --step-4: #17365d; --notice-border: #bfe6de;
-}
-[data-theme="sky"] {
-  --navy-900: #1d4ed8; --navy-800: #1e40af; --blue-700: #2563eb; --blue-50: #eaf1ff; --bg: #f3f7ff;
-  --bar: #2563eb; --hero-bg: #dbe8ff; --hero-ink: #12306e; --hero-deco: rgba(37, 99, 235, 0.14);
-  --hero-btn-bg: #2563eb; --hero-btn-ink: #ffffff;
-  --accent-a: #0284c7; --accent-a-bg: #e0f2fe; --accent-b: #c47a00; --accent-b-bg: #fff3d6;
-  --step-1: #2563eb; --step-2: #0284c7; --step-3: #c47a00; --step-4: #1d4ed8; --notice-border: #c7d9ff;
-}
-[data-theme="forest"] {
-  --navy-900: #16324f; --navy-800: #1d4166; --blue-700: #1a8656; --blue-50: #e7f5ed; --bg: #f3f8f4;
-  --hero-bg: #17694a; --hero-deco: rgba(255, 255, 255, 0.1); --hero-btn-ink: #17694a;
-  --accent-a: #1a8656; --accent-a-bg: #e3f4ea; --accent-b: #2f6fd6; --accent-b-bg: #e8f0fd;
-  --step-1: #1a8656; --step-2: #2f6fd6; --step-3: #1a8656; --step-4: #16324f; --notice-border: #c3e6d2;
-}
-[data-theme="apricot"] {
-  --navy-900: #1e3a5f; --navy-800: #274a77; --blue-700: #c4612b; --blue-50: #fbeee4; --bg: #fbf7f2;
-  --hero-bg: #fde8d8; --hero-ink: #4a2410; --hero-deco: rgba(196, 97, 43, 0.16); --hero-btn-bg: #c4612b; --hero-btn-ink: #ffffff;
-  --accent-a: #c4612b; --accent-a-bg: #fbeadf; --accent-b: #22877b; --accent-b-bg: #e2f3f1;
-  --step-1: #c4612b; --step-2: #22877b; --step-3: #b8860b; --step-4: #1e3a5f; --notice-border: #f0d3bf;
-}
-[data-theme="indigo"] {
-  --navy-900: #33378a; --navy-800: #3e43a3; --blue-700: #5b4fc9; --blue-50: #efedfc; --bg: #f5f5fb;
-  --hero-bg: #33378a; --hero-deco: rgba(109, 93, 211, 0.35); --hero-btn-ink: #33378a;
-  --accent-a: #5b4fc9; --accent-a-bg: #eeebfc; --accent-b: #0f8f83; --accent-b-bg: #e0f4f2;
-  --step-1: #5b4fc9; --step-2: #0f8f83; --step-3: #d97706; --step-4: #33378a; --notice-border: #d6d1f6;
-}
-
-/* 샘플 미리보기 */
-.swatch-grid { display: grid; grid-template-columns: 1fr; gap: var(--space-4); }
-.swatch { background: var(--surface); border: 2px solid var(--border); border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow); }
-.swatch.is-active { border-color: var(--ink); }
-.swatch-mock { background: var(--bg); }
-.swatch-bar { height: 36px; background: var(--bar); color: var(--bar-ink); display: flex; align-items: center; gap: 8px; padding: 0 12px; font-weight: 800; font-size: 14px; }
-.swatch-bar .brand-mark { width: 20px; height: 20px; font-size: 11px; border-radius: 6px; color: var(--navy-900); }
-.swatch-hero { margin: 12px; padding: 14px; border-radius: 12px; background: var(--hero-bg); color: var(--hero-ink); font-weight: 800; font-size: 15px; line-height: 1.4; position: relative; overflow: hidden; }
-.swatch-hero::after { content: ""; position: absolute; right: -24px; top: -24px; width: 90px; height: 90px; border-radius: 50%; background: var(--hero-deco); }
-.swatch-hero span { display: inline-block; margin-top: 10px; background: var(--hero-btn-bg); color: var(--hero-btn-ink); font-size: 12px; padding: 6px 10px; border-radius: 8px; }
-.swatch-types { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0 12px; }
-.swatch-type { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 8px; font-size: 12px; font-weight: 700; display: flex; align-items: center; gap: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.swatch-type i { width: 24px; height: 24px; border-radius: 7px; display: grid; place-items: center; flex: none; font-style: normal; }
-.swatch-steps { display: flex; gap: 6px; margin: 10px 12px 12px; }
-.swatch-steps b { width: 22px; height: 22px; border-radius: 50%; color: #fff; display: grid; place-items: center; font-size: 11px; }
-.swatch-info { padding: var(--space-3) var(--space-4); border-top: 1px solid var(--border); }
-.swatch-name { font-weight: 800; font-size: 16px; margin: 0; }
-.swatch-chips { display: flex; gap: 4px; margin: 6px 0 10px; }
-.swatch-chips span { width: 22px; height: 22px; border-radius: 6px; border: 1px solid rgba(0,0,0,0.08); }
-@media (min-width: 600px) { .swatch-grid { grid-template-columns: 1fr 1fr; } }
-@media (min-width: 1200px) { .swatch-grid { grid-template-columns: repeat(3, 1fr); } }
