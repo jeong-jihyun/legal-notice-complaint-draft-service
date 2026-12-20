@@ -43,7 +43,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           <span className="brand-name">또박서류</span>
         </Link>
         <span className={`spacer${title ? " brand-sub-page" : ""}`} />
-        <span className="topbar-badge">민간 문서작성 도구</span>
+        <Link href="/guide" className="topbar-badge" aria-label="민간 문서작성 도구 — 이용안내 보기">민간 문서작성 도구</Link>
       </header>
 
       <div className="shell">
