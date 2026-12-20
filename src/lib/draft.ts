@@ -130,6 +130,97 @@ export function validateStep(d: Draft, step: number): Errors {
   return e;
 }
 
+export interface ReviewFinding {
+  key: string;
+  title: string;
+  message: string;
+  step: number;
+  level: "required" | "review";
+}
+
+export function reviewDraft(d: Draft): ReviewFinding[] {
+  const findings: ReviewFinding[] = [];
+  const stepTitles = ["목적 선택", "작성 안내", "당사자 정보", "사실관계", "요청사항", "첨부자료"];
+  const fieldTitles: Record<string, string> = {
+    purpose: "작성 목적",
+    purposeOther: "기타 목적",
+    "sender.name": "작성자 이름",
+    "sender.address": "작성자 주소",
+    "sender.phone": "연락처",
+    "receiver.name": "받는 사람",
+    "receiver.address": "받는 주소",
+    place: "발생 장소",
+    facts: "사실관계",
+    "request.text": "요청사항",
+    "request.amount": "요청 금액",
+  };
+
+  [0, 2, 3, 4, 5].forEach((step) => {
+    const errors = validateStep(d, step);
+    Object.entries(errors).forEach(([key, message]) => {
+      findings.push({
+        key: `missing-${step}-${key}`,
+        title: fieldTitles[key] || (key.startsWith("fact.") ? "사실 날짜" : key.startsWith("att.") ? "첨부자료 이름" : stepTitles[step]),
+        message,
+        step,
+        level: "required",
+      });
+    });
+  });
+
+  const unknownDates = d.facts.filter((f) => f.text.trim() && f.dateUnknown);
+  if (unknownDates.length) {
+    findings.push({
+      key: "unknown-fact-dates",
+      title: "날짜 미상인 사실",
+      message: `날짜를 모른다고 표시한 사실이 ${unknownDates.length}건 있습니다. 추측해서 날짜를 채우지 말고, 날짜 미상으로 두어도 됩니다.`,
+      step: 3,
+      level: "review",
+    });
+  }
+
+  const normalizedFacts = d.facts.map((f) => f.text.trim().replace(/\\s+/g, " ").toLocaleLowerCase()).filter(Boolean);
+  if (new Set(normalizedFacts).size !== normalizedFacts.length) {
+    findings.push({
+      key: "duplicate-facts",
+      title: "중복된 사실 문장",
+      message: "같거나 매우 비슷한 사실 문장이 반복되어 있습니다. 중복 입력인지 확인해 주세요.",
+      step: 3,
+      level: "review",
+    });
+  }
+
+  if (d.request.replyBy) {
+    const datedFacts = d.facts.filter((f) => f.text.trim() && f.date && !f.dateUnknown).map((f) => f.date).sort();
+    const latestFactDate = datedFacts[datedFacts.length - 1];
+    if (latestFactDate && d.request.replyBy < latestFactDate) {
+      findings.push({
+        key: "reply-date-before-fact",
+        title: "회신 희망일 확인",
+        message: "회신 희망일이 입력한 사실 중 가장 늦은 날짜보다 앞섭니다. 의도한 날짜인지 확인해 주세요.",
+        step: 4,
+        level: "review",
+      });
+    }
+  }
+
+  const unavailableAttachments = d.attachments.filter((a) => a.name.trim() && !a.have);
+  if (unavailableAttachments.length) {
+    findings.push({
+      key: "attachments-not-held",
+      title: "아직 보유하지 않은 첨부자료",
+      message: `아직 가지고 있지 않다고 표시한 자료가 ${unavailableAttachments.length}건 있습니다. 실제 제출·발송 전에 준비 여부를 직접 확인해 주세요.`,
+      step: 5,
+      level: "review",
+    });
+  }
+
+  if (!d.type || !d.purpose) {
+    // 목적 선택 누락은 위 필수 누락 항목에서 안내한다.
+  }
+  return findings;
+}
+
 /* ── 저장 ───────────────────────── */
 export function readDoc(id: string): StoredDoc | undefined {
   return loadDocs().find((d) => d.id === id);
