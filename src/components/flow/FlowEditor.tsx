@@ -127,13 +127,14 @@ export default function FlowEditor({ id }: { id: string }) {
       }
       case 1: {
         const items: { key: keyof Draft["ack"]; title: string; desc: string }[] = [
-          { key: "scope", title: "법률 판단은 하지 않아요", desc: "권리·위법성·승소 가능성·법적 기한은 판단하지 않고, 적어 주신 사실로 서식만 정리해요. 다툼이 크면 대한법률구조공단(국번 없이 132) 등 무료 상담을 먼저 이용하세요." },
-          { key: "privacy", title: "민감정보는 적지 않을게요", desc: "주민등록번호·계좌 비밀번호·인증번호는 문서에 필요하지 않아요. 입력한 내용은 이 기기에만 저장돼요." },
-          { key: "review", title: "초안은 제가 직접 확인할게요", desc: "AI가 다듬은 문장도 사실과 다른지 직접 확인하고, 보내거나 접수하는 일은 제가 해요." },
+          { key: "scope", title: "서비스의 범위를 확인하고 싶어요", desc: "이 도구는 적어 주신 사실을 문서 초안으로 정리합니다. 권리·위법성·승소 가능성·법적 기한을 판단하지 않으며, 법률 상담이 필요하면 대한법률구조공단(국번 없이 132) 등 전문 상담을 이용할 수 있어요." },
+          { key: "privacy", title: "개인정보 입력 주의사항을 확인하고 싶어요", desc: "주민등록번호·계좌 비밀번호·인증번호 등 문서에 필요하지 않은 민감정보는 입력하지 마세요. 작성 내용은 현재 안내된 저장 정책에 따라 이 기기에 저장됩니다." },
+          { key: "review", title: "초안 검토 안내를 확인하고 싶어요", desc: "초안은 사실과 다를 수 있으므로 직접 검토·수정해 주세요. 상대방에게 보내거나 기관에 접수하는 일도 이용자가 직접 진행합니다." },
         ];
         return (
-          <fieldset className={`field${errors.ack ? " has-error" : ""}`}>
-            <legend className="label">작성 전에 확인해 주세요<span className="req">필수</span></legend>
+          <fieldset className="field">
+            <legend className="label">작성 전 안내사항</legend>
+            <p className="hint">각 안내를 확인할지는 직접 선택할 수 있습니다. 체크하지 않은 항목이 있어도 다음 단계로 이동할 수 있으며, 체크는 동의나 법적 책임의 수락을 의미하지 않습니다.</p>
             <div className="ack-list">
               {items.map((it) => (
                 <label key={it.key} className={`ack-item${draft.ack[it.key] ? " is-checked" : ""}`}>
@@ -142,7 +143,7 @@ export default function FlowEditor({ id }: { id: string }) {
                 </label>
               ))}
             </div>
-            {errors.ack && <p className="error-text" role="alert"><Icon name="alert" size={16} /> {errors.ack}</p>}
+            <p className="hint">선택한 항목은 표시용으로 저장됩니다. 선택 여부와 관계없이 다음 단계로 진행할 수 있습니다.</p>
           </fieldset>
         );
       }
