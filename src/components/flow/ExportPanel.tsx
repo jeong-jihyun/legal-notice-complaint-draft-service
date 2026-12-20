@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import Icon from "../Icon";
 import { Draft, docTitle } from "@/lib/draft";
@@ -13,7 +14,7 @@ function fileBase(d: Draft) {
 }
 
 
-export default function ExportPanel({ draft, ready, onExported }: { draft: Draft; ready: boolean; onExported?: () => void }) {
+export default function ExportPanel({ draft, ready, onExported, docId }: { draft: Draft; ready: boolean; onExported?: () => void; docId?: string }) {
   const [busy, setBusy] = useState<"" | "pdf3" | "pdf1">("");
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
@@ -68,6 +69,11 @@ export default function ExportPanel({ draft, ready, onExported }: { draft: Draft
         </button>
       </div>
       {msg && <p className="tone-ok" role="status"><Icon name="check" size={16} /> {msg}</p>}
+      {docId && (
+        <Link href={`/documents/case?id=${docId}`} className="case-link">
+          <Icon name="folder" size={18} /> 보낸 뒤에는 <b>사건 관리</b>에서 발송일·등기번호·회신을 기록하세요 <Icon name="arrow" size={16} />
+        </Link>
+      )}
       {err && <p className="error-text" role="alert"><Icon name="alert" size={16} /> {err}</p>}
       <div className="export-guide">
         {cert ? (

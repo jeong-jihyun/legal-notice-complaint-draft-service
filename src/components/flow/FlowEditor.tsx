@@ -439,6 +439,7 @@ export default function FlowEditor({ id }: { id: string }) {
 
         <ExportPanel
           draft={draft}
+          docId={id}
           ready={!Object.keys({ ...validateStep(draft, 1), ...validateStep(draft, 2) }).length}
           onExported={() => {
             const list = loadDocs();

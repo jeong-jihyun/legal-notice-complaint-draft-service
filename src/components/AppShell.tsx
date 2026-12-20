@@ -13,6 +13,7 @@ const NAV = [
 
 const TITLES: Record<string, string> = {
   "/write": "서류 작성",
+  "/documents/case": "사건 관리",
   "/documents": "내 문서",
   "/guide": "이용안내",
 };

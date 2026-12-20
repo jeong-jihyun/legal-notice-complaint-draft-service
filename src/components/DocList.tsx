@@ -4,9 +4,9 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import Icon from "./Icon";
-import { StoredDoc, STATUS_LABEL, TYPE_LABEL, deleteDoc, formatDate, loadDocs } from "@/lib/storage";
+import { StoredDoc, TYPE_LABEL, dday, deleteDoc, formatDate, loadDocs, progressLabel } from "@/lib/storage";
 
-const BADGE = { draft: "badge-draft", review: "badge-review", done: "badge-done" } as const;
+const BADGE = { draft: "badge-draft", review: "badge-review", done: "badge-done", sent: "badge-sent", replied: "badge-done" } as const;
 
 export default function DocList({ limit, allowDelete = false }: { limit?: number; allowDelete?: boolean }) {
   const [docs, setDocs] = useState<StoredDoc[] | null>(null);
@@ -39,11 +39,15 @@ export default function DocList({ limit, allowDelete = false }: { limit?: number
             <span className={`choice-icon ${d.type === "certified" ? "icon-type-a" : "icon-type-b"}`} style={{ width: 40, height: 40 }}>
               <Icon name={d.type === "certified" ? "letter" : "building"} />
             </span>
-            <Link href={`/write/flow?id=${d.id}`} className="list-item-body list-item-link">
+            <Link href={d.status === "draft" ? `/write/flow?id=${d.id}` : `/documents/case?id=${d.id}`} className="list-item-body list-item-link">
               <div className="list-item-title">{d.title || "제목 없음"}</div>
-              <div className="list-item-meta">{TYPE_LABEL[d.type]} · {formatDate(d.updatedAt)}</div>
+              <div className="list-item-meta">{TYPE_LABEL[d.type]} · {formatDate(d.updatedAt)}{(() => {
+                const rb = (d.data as { request?: { replyBy?: string } } | undefined)?.request?.replyBy || "";
+                const n = d.caseInfo?.sentAt && d.caseInfo.reply !== "replied" ? dday(rb) : null;
+                return n === null ? "" : n >= 0 ? ` · 회신 D-${n}` : ` · 회신 기한 지남`;
+              })()}</div>
             </Link>
-            <span className={`badge ${BADGE[d.status]}`}>{STATUS_LABEL[d.status]}</span>
+            <span className={`badge ${BADGE[progressLabel(d).tone]}`}>{progressLabel(d).label}</span>
             {allowDelete && (
               <button
                 className="icon-btn" style={{ color: "var(--muted)" }}
