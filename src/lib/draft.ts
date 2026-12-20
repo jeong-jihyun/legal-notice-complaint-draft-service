@@ -25,6 +25,8 @@ export interface Draft {
   // 요청
   request: { text: string; amount: string; replyBy: string; replyMethod: string };
   evidence: string[]; // 가지고 있는 자료
+  laws?: string[]; // 사용자가 고른 참고 법령 id (lib/laws.ts)
+  lawNotes?: Record<string, string>; // AI 마무리 정리: 조문별 관련 사실 한 줄
   // 당사자
   sender: { name: string; address: string; phone: string };
   receiver: { name: string; address: string };
@@ -76,6 +78,8 @@ export function emptyDraft(type: DocType, purpose = ""): Draft {
     progress: [], why: "", damage: "",
     request: { text: "", amount: "", replyBy: "", replyMethod: "" },
     evidence: [],
+    laws: [],
+    lawNotes: {},
     sender: { name: "", address: "", phone: "" },
     receiver: { name: "", address: "" },
     agency: { name: "", dept: "" },

@@ -1,6 +1,7 @@
 // 입력값으로 내용증명·행정민원 초안을 조립한다(규칙 기반).
-// 이용자가 쓴 문장을 그대로 쓰고, 연결 문구와 서식만 붙인다. 없는 사실·법령·금액은 만들지 않는다.
+// 이용자가 쓴 문장을 그대로 쓰고, 연결 문구와 서식만 붙인다. 없는 사실·금액은 만들지 않고, 법령은 이용자가 고른 확인된 조문만 넣는다.
 import { Draft, docTitle, sortedProgress } from "./draft";
+import { LAWS, lawCite } from "./laws";
 
 export function koDate(iso: string) {
   if (!iso) return "";
@@ -126,6 +127,18 @@ export function composeDocument(d: Draft, today = new Date()): DocBlock[] {
   if (amount) out.push({ kind: "item", label: `${letters[sub++]}.`, text: `요청 금액: 금 ${amountKorean(amount)}원정(₩${Number(amount).toLocaleString("ko-KR")})` });
   if (!cert && d.request.replyMethod) out.push({ kind: "item", label: `${letters[sub++]}.`, text: `회신 방법: ${d.request.replyMethod}` });
   if (d.request.replyBy) out.push({ kind: "item", label: `${letters[sub++]}.`, text: `${dotDate(d.request.replyBy)}까지 위 사항에 대한 회신을 주시기 바랍니다.` });
+
+  const laws = (d.laws || []).map((id) => LAWS[id]).filter(Boolean);
+  if (laws.length) {
+    out.push({ kind: "heading", text: `${n++}. 참고 법령` });
+    laws.forEach((l, i) => {
+      out.push({ kind: "item", label: `${letters[i]}.`, text: lawCite(l) });
+      out.push({ kind: "para", label: "indent", text: l.summary });
+      const note = d.lawNotes?.[l.id]?.trim();
+      if (note) out.push({ kind: "para", label: "indent", text: `(관련 사실) ${end(note)}` });
+    });
+    out.push({ kind: "para", label: "indent", text: `위 법령은 ${cert ? "발신인" : "신청인"}이 참고로 적은 것입니다.` });
+  }
 
   if (cert) {
     out.push({ kind: "heading", text: `${n++}. 맺음말` });

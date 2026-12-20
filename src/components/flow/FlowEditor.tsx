@@ -11,6 +11,7 @@ import DocPreview from "./DocPreview";
 import AiReview, { Patch, ProgressAdd } from "./AiReview";
 import ExportPanel from "./ExportPanel";
 import ReportPanel from "./ReportPanel";
+import LawPicker from "./LawPicker";
 import {
   Draft, EVIDENCE_PRESETS, EXAMPLES, Errors, PURPOSES, STEPS, draftTitle, emptyDraft, formatAmount,
   readDoc, reviewHints, saveDraft, uid, validateStep, wCheck,
@@ -430,6 +431,8 @@ export default function FlowEditor({ id }: { id: string }) {
             <p className="tone-ok"><Icon name="check" size={16} /> 욕설·위협·비방 표현이 없어요.</p>
           )}
         </section>
+
+        <LawPicker draft={draft} onChange={(laws, lawNotes) => update((d) => ({ ...d, laws, lawNotes }))} />
 
         <ReportPanel draft={draft} onSpellFix={applySpell} onGoEdit={() => goTo(1)} />
 

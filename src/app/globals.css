@@ -628,3 +628,11 @@ button.choice:disabled { opacity: 0.6; }
 .case-link { display: flex; align-items: center; gap: 8px; margin-top: var(--space-3); padding: var(--space-3); border-radius: var(--radius-sm); background: var(--gold-bg); color: #5c4716; text-decoration: none; font-size: 14px; }
 .case-link svg:last-child { margin-left: auto; }
 @media (min-width: 840px) { .case-saved { bottom: var(--space-4); } }
+
+/* 참고 법령 */
+.law-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.law-title { color: var(--ink-2, #555); font-weight: 400; }
+.law-body { padding-left: 28px; }
+.law-sum { margin: 4px 0 0; font-size: 14px; line-height: 1.6; }
+.law-link { display: inline-flex; align-items: center; gap: 3px; margin-top: 4px; font-size: 13px; }
+.law-caution { margin: 6px 0 0; font-size: 13px; color: #8a5a2b; display: flex; gap: 4px; align-items: flex-start; }

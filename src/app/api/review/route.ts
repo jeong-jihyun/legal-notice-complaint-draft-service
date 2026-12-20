@@ -2,6 +2,7 @@
 // 이름·주소 같은 개인정보는 받지 않는다(클라이언트에서 빼고 보냄). 법률 판단은 하지 않는다.
 import { NextResponse } from "next/server";
 import { askGeminiJson, isoOrEmpty, statusOf, str } from "@/lib/gemini";
+import { LAWS, lawCite } from "@/lib/laws";
 
 const FIELDS = ["who", "where", "what", "why", "damage", "request"] as const;
 const FIELD_KO: Record<string, string> = { who: "누가(상대방)", where: "어디서", what: "무엇을(발단)", why: "왜(이유·원인)", damage: "피해", request: "요청", progress: "그 뒤 경과(날짜별)" };
@@ -19,7 +20,8 @@ const CHECKLIST: Record<string, string> = {
 
 type Body = {
   purpose?: string;
-  action?: "questions" | "apply" | "polish" | "report";
+  action?: "questions" | "apply" | "polish" | "report" | "laws";
+  lawIds?: string[];
   docKind?: string;
   situation?: string;
   fields?: Record<string, unknown>;
@@ -84,6 +86,35 @@ export async function POST(req: Request) {
       areas: { facts: area(areas.facts), tone: area(areas.tone), clarity: area(areas.clarity) },
       spelling,
     });
+  }
+
+  if (b.action === "laws") {
+    // 사용자가 고른 조문만 받는다. 목록 밖 id는 버리고, 조문 내용은 서버의 확인된 요약을 쓴다.
+    const picked = (b.lawIds || []).filter((id) => LAWS[id]).slice(0, 6).map((id) => LAWS[id]);
+    if (!picked.length) return NextResponse.json({ error: "no_laws" }, { status: 400 });
+    const list = picked.map((l) => `- id: ${l.id} / ${lawCite(l)} / 요약: ${l.summary}${l.note ? ` / 확인할 점: ${l.note}` : ""}`).join("\n");
+    const prompt = `너는 ${kind}의 '참고 법령' 부분을 마무리 정리하는 편집 도우미다. 이용자가 직접 고른 조문만 다룬다. 새 조문을 추가하거나 조문 번호·내용을 바꾸지 않는다.
+각 조문마다:
+- related: 이 문서의 사실 중 그 조문과 관련된 사실을 한 문장으로 정리한다. 문서에 있는 사실(날짜·금액·행동)만 쓰고, 없는 사실을 지어내지 않는다. 차분한 문서체(~하였습니다).
+- 위반 여부·책임 유무·승소 가능성·법적 효력 같은 판단은 절대 쓰지 않는다. '위반', '위법', '불법', '책임이 있', '의무가 있', '효력' 같은 표현을 쓰지 않는다.
+- caution: 문서의 사실만 보면 이 조문이 상황과 잘 맞지 않아 보이거나(예: 주거용이 아닌데 주택임대차보호법, 근로자가 아닌데 근로기준법) 날짜·사실 확인이 더 필요하면 그 점을 쉬운 말 한 문장으로. 문제없으면 빈 문자열.
+- 관련 사실이 문서에 전혀 없으면 related는 빈 문자열.
+형식: { "items": [{ "id": "조문 id 그대로", "related": "...", "caution": "..." }] }
+고른 조문:
+${list}
+입력칸(JSON, 개인정보 제외): ${fieldsJson}
+초안 본문:
+"""${doc}"""`;
+    const r = await askGeminiJson(prompt, 0.1);
+    if (!r.ok) return NextResponse.json({ error: r.error }, { status: statusOf(r.error) });
+    const d = r.data as Record<string, unknown>;
+    const JUDGE = /(위반|위법|불법|적법|승소|패소|효력|책임이 있|의무가 있|배상하여야|청구할 수 있)/;
+    const ids = new Set(picked.map((l) => l.id));
+    const items = Array.isArray(d.items)
+      ? d.items.map((x) => x as Record<string, unknown>).filter((x) => ids.has(str(x.id)))
+          .map((x) => { const rel = str(x.related, 300); return { id: str(x.id), related: JUDGE.test(rel) ? "" : rel, caution: str(x.caution, 200) }; })
+      : [];
+    return NextResponse.json({ items });
   }
 
   if (b.action === "polish") {
