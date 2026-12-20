@@ -67,7 +67,7 @@ export default function AiReview({ draft, onApply }: { draft: Draft; onApply: (p
     setBusy("questions"); setErr(""); setDone(""); setPatches(null); setAdds([]);
     try {
       const m = masked(draft);
-      const j = await call({ action: "questions", docKind: draft.type, situation: purposeLabel(draft), fields: m.fields, documentText: m.text, today: today() });
+      const j = await call({ action: "questions", docKind: draft.type, purpose: draft.purpose, situation: purposeLabel(draft), fields: m.fields, documentText: m.text, today: today() });
       setSummary(j.summary || "");
       setQuestions(j.questions || []);
       setAnswers({}); setSkipped({});
