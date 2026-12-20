@@ -179,7 +179,7 @@ export function reviewDraft(d: Draft): ReviewFinding[] {
     });
   }
 
-  const normalizedFacts = d.facts.map((f) => f.text.trim().replace(/\\s+/g, " ").toLocaleLowerCase()).filter(Boolean);
+  const normalizedFacts = d.facts.map((f) => f.text.trim().replace(/\s+/g, " ").toLocaleLowerCase()).filter(Boolean);
   if (new Set(normalizedFacts).size !== normalizedFacts.length) {
     findings.push({
       key: "duplicate-facts",
