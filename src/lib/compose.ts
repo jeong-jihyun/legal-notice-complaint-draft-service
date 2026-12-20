@@ -9,6 +9,14 @@ export function koDate(iso: string) {
   return `${y}년 ${m}월 ${d}일`;
 }
 
+// 문장에 그 날짜가 이미 들어 있으면 앞에 또 붙이지 않는다.
+function mentionsDate(text: string, iso: string) {
+  if (!iso) return false;
+  const [, m, d] = iso.split("-").map(Number);
+  const t = text.replace(/\s+/g, "");
+  return t.includes(`${m}월${d}일`) || text.includes(iso) || text.includes(iso.replace(/-/g, "."));
+}
+
 const end = (s: string) => {
   const t = s.trim();
   if (!t) return "";
@@ -35,7 +43,7 @@ export function composeDocument(d: Draft, today = new Date()): DocBlock[] {
   const todayIso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
   const progress = sortedProgress(d.progress);
   const amount = formatAmount(d.request.amount);
-  const whenTxt = d.whenUnknown || !d.whenDate ? "" : `${koDate(d.whenDate)}`;
+  const whenTxt = d.whenUnknown || !d.whenDate || mentionsDate(d.what, d.whenDate) ? "" : `${koDate(d.whenDate)}`;
 
   out.push({ kind: "title", text: cert ? "내 용 증 명" : "민 원 서" });
   out.push({ kind: "meta", label: "제목", text: docTitle(d) });
@@ -68,7 +76,7 @@ export function composeDocument(d: Draft, today = new Date()): DocBlock[] {
   const startParts = [whenTxt, cert && d.where ? `${d.where.trim()}에서` : "", !cert && d.who ? `${wa(d.who)} 관련하여` : ""].filter(Boolean).join(" ");
   out.push({ kind: "item", label: `${letters[li++]}.`, text: `${startParts ? startParts + " " : ""}${end(d.what) || "(무슨 일이 있었는지)"}${d.whenUnknown ? " (발생 날짜는 확인되지 않음)" : ""}` });
   progress.forEach((f) => {
-    const dt = f.date && !f.dateUnknown ? `${koDate(f.date)} ` : "";
+    const dt = f.date && !f.dateUnknown && !mentionsDate(f.text, f.date) ? `${koDate(f.date)} ` : "";
     out.push({ kind: "item", label: `${letters[li++ % letters.length]}.`, text: `${dt}${end(f.text)}${f.dateUnknown || !f.date ? " (날짜 미상)" : ""}` });
   });
   if (d.why.trim()) out.push({ kind: "item", label: `${letters[li++ % letters.length]}.`, text: `이에 대하여 ${end(d.why)}` });
