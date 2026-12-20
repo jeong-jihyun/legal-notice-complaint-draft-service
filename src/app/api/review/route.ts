@@ -20,7 +20,7 @@ const CHECKLIST: Record<string, string> = {
 
 type Body = {
   purpose?: string;
-  action?: "questions" | "apply" | "polish" | "report" | "laws";
+  action?: "questions" | "apply" | "polish" | "report" | "laws" | "relevance";
   lawIds?: string[];
   docKind?: string;
   situation?: string;
@@ -86,6 +86,42 @@ export async function POST(req: Request) {
       areas: { facts: area(areas.facts), tone: area(areas.tone), clarity: area(areas.clarity) },
       spelling,
     });
+  }
+
+  if (b.action === "relevance") {
+    // 확인된 후보 목록 안에서만 내용 연관율(0~100)을 매긴다. 법 적용 여부 판단이 아니다.
+    const cands = (b.lawIds || []).filter((id) => LAWS[id]).slice(0, 30).map((id) => LAWS[id]);
+    if (!cands.length) return NextResponse.json({ error: "no_laws" }, { status: 400 });
+    const list = cands.map((l) => `- ${l.id}: ${lawCite(l)} — ${l.summary}${l.note ? ` (확인할 점: ${l.note})` : ""}`).join("\n");
+    const prompt = `너는 ${kind}를 쓰는 사람을 돕는 편집 도우미다. 아래 조문 후보 각각이 이 문서에 적힌 사건 사실과 '내용상 얼마나 관련되는지'를 0~100 정수로 매긴다.
+기준:
+- 90~100: 사건의 핵심 사실(무엇을 요구하는지, 어떤 관계인지)과 조문 주제가 바로 맞닿음
+- 60~89: 관련 있음(사건의 일부 사실과 맞닿음)
+- 30~59: 간접적이거나 조건이 맞는지 확인이 필요함(예: 주거용인지, 근로자인지, 계약 방식이 맞는지 문서에 없음)
+- 0~29: 거의 관련 없음 또는 문서의 사실과 맞지 않음
+- reason: 왜 그 점수인지 문서의 사실을 들어 쉬운 말 한 문장(30자 안팎). 없는 사실을 지어내지 않는다.
+- 위반 여부·책임 유무·승소 가능성·법적 효력 같은 판단은 쓰지 않는다. 이것은 법 적용 여부가 아니라 내용 연관도다.
+- 목록에 있는 id만, 모두 빠짐없이 돌려준다.
+형식: { "items": [{ "id": "후보 id 그대로", "score": 0, "reason": "..." }] }
+조문 후보:
+${list}
+입력칸(JSON, 개인정보 제외): ${fieldsJson}
+초안 본문:
+"""${doc}"""`;
+    const r = await askGeminiJson(prompt, 0);
+    if (!r.ok) return NextResponse.json({ error: r.error }, { status: statusOf(r.error) });
+    const d = r.data as Record<string, unknown>;
+    const JUDGE = /(위반|위법|불법|적법|승소|패소|효력이|책임이 있|의무가 있)/;
+    const ids = new Set(cands.map((l) => l.id));
+    const items = Array.isArray(d.items)
+      ? d.items.map((x) => x as Record<string, unknown>).filter((x) => ids.has(str(x.id)))
+          .map((x) => {
+            const n = Math.round(Number(x.score));
+            const reason = str(x.reason, 120);
+            return { id: str(x.id), score: Number.isFinite(n) ? Math.max(0, Math.min(100, n)) : 0, reason: JUDGE.test(reason) ? "" : reason };
+          })
+      : [];
+    return NextResponse.json({ items });
   }
 
   if (b.action === "laws") {

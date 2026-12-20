@@ -27,6 +27,7 @@ export interface Draft {
   evidence: string[]; // 가지고 있는 자료
   laws?: string[]; // 사용자가 고른 참고 법령 id (lib/laws.ts)
   lawNotes?: Record<string, string>; // AI 마무리 정리: 조문별 관련 사실 한 줄
+  lawScores?: { sig: string; items: Record<string, { score: number; reason: string }> }; // AI 내용 연관율(사건 내용이 바뀌면 다시 계산)
   // 당사자
   sender: { name: string; address: string; phone: string };
   receiver: { name: string; address: string };

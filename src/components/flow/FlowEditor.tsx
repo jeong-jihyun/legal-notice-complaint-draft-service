@@ -432,7 +432,7 @@ export default function FlowEditor({ id }: { id: string }) {
           )}
         </section>
 
-        <LawPicker draft={draft} onChange={(laws, lawNotes) => update((d) => ({ ...d, laws, lawNotes }))} />
+        <LawPicker draft={draft} onChange={(p) => update((d) => ({ ...d, ...p }))} />
 
         <ReportPanel draft={draft} onSpellFix={applySpell} onGoEdit={() => goTo(1)} />
 
