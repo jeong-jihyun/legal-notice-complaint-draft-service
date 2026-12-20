@@ -7,8 +7,8 @@ export const metadata: Metadata = { title: "서류 작성 — 또박서류" };
 export default function WritePage() {
   return (
     <>
-      <h1 className="h1">어떤 서류를 작성할까요?</h1>
-      <p className="lead">두 서류는 입력 항목과 서식이 달라요. 상황에 맞는 것을 골라 주세요.</p>
+      <h1 className="h1">어떤 일로 서류가 필요하세요?</h1>
+      <p className="lead">가장 가까운 상황을 누르면 바로 시작해요. 질문에 답하면 육하원칙에 맞춘 초안이 만들어져요.</p>
 
       <TypeChooser />
 

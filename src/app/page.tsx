@@ -3,7 +3,7 @@ import Link from "next/link";
 import Icon from "@/components/Icon";
 import RecentDocuments from "@/components/RecentDocuments";
 
-const STEPS = ["사실 입력", "누락 검토", "초안 편집", "직접 발송"];
+const STEPS = ["상황 고르기", "사건 적기", "초안 확인", "직접 발송"];
 
 export default function Home() {
   return (
@@ -12,7 +12,7 @@ export default function Home() {
         <div className="hero-text">
         <p className="eyebrow">내용증명 · 행정민원 초안 작성 도우미</p>
         <h1 id="hero-title">필요한 사실을 차근차근,<br />문서는 또박또박.</h1>
-        <p>질문에 답하면 날짜·당사자·요청사항이 갖춰진 초안으로 정리해 드립니다.</p>
+        <p>질문 몇 개에 답하면 육하원칙(누가·언제·어디서·무엇을·어떻게·왜)에 맞춘 초안이 만들어져요.</p>
         <Link href="/write" className="btn btn-light">
           새 서류 작성 <Icon name="arrow" size={18} />
         </Link>
@@ -27,14 +27,14 @@ export default function Home() {
               <h2 id="types" className="h2">무엇을 작성할까요?</h2>
             </div>
             <div className="choice-grid">
-              <Link href="/write?start=certified" className="choice type-a">
+              <Link href="/write#certified" className="choice type-a">
                 <Image className="choice-illust" src="/illust/certified.webp" alt="" width={240} height={221} />
                 <span className="choice-body">
                   <span className="card-title" style={{ display: "block" }}>내용증명</span>
                   <span className="card-desc">보증금 반환·대금 지급 요청 등 상대방에게 보내는 문서</span>
                 </span>
               </Link>
-              <Link href="/write?start=civil" className="choice type-b">
+              <Link href="/write#civil" className="choice type-b">
                 <Image className="choice-illust" src="/illust/civil.webp" alt="" width={240} height={194} />
                 <span className="choice-body">
                   <span className="card-title" style={{ display: "block" }}>일반 행정민원</span>

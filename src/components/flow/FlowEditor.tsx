@@ -1,15 +1,19 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { use, useRef, useState } from "react";
 import { browser } from "react-dom";
 import Icon from "../Icon";
 import { Field, SensitiveNote, TextArea, TextInput } from "./Fields";
+import AiOrganizer, { AiResult } from "./AiOrganizer";
+import DocPreview from "./DocPreview";
 import {
-  Draft, Errors, PURPOSES, STEPS, draftTitle, emptyDraft, formatAmount, purposeLabel,
-  readDoc, saveDraft, sortedFacts, uid, validateStep,
+  Draft, EVIDENCE_PRESETS, EXAMPLES, Errors, PURPOSES, STEPS, draftTitle, emptyDraft, formatAmount,
+  readDoc, saveDraft, uid, validateStep, wCheck,
 } from "@/lib/draft";
-import { TYPE_LABEL, formatDate } from "@/lib/storage";
+import { checkTone, ToneIssue } from "@/lib/compose";
+import { TYPE_LABEL, loadDocs, saveDocs } from "@/lib/storage";
 
 const REPLY_METHODS = ["문자", "이메일", "우편", "전화"];
 
@@ -18,20 +22,23 @@ function timeLabel(iso: string) {
   return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 }
 
-function Row({ k, v }: { k: string; v: string }) {
-  return <div className="sum-row"><dt>{k}</dt><dd>{v || <span className="muted">입력 안 함</span>}</dd></div>;
+function ToneNotes({ issues, field }: { issues: ToneIssue[]; field: string }) {
+  const list = issues.filter((i) => i.field === field);
+  if (!list.length) return null;
+  return (
+    <>
+      {list.map((i, k) => (
+        <p key={k} className={`tone-text tone-${i.level}`} role="status">
+          <Icon name="alert" size={16} /> <span><b>&lsquo;{i.match}&rsquo;</b> {i.message}</span>
+        </p>
+      ))}
+    </>
+  );
 }
 
-function Sec({ title, to, onEdit, children }: { title: string; to: number; onEdit: (n: number) => void; children: React.ReactNode }) {
-  return (
-    <section className="card sum-card">
-      <div className="section-head" style={{ marginBottom: 4 }}>
-        <h3 className="form-group-title" style={{ margin: 0 }}>{title}</h3>
-        <button type="button" className="link-btn" onClick={() => onEdit(to)} aria-label={`${title} 수정`}>수정</button>
-      </div>
-      {children}
-    </section>
-  );
+function ErrorText({ msg }: { msg?: string }) {
+  if (!msg) return null;
+  return <p className="error-text" role="alert"><Icon name="alert" size={16} /> {msg}</p>;
 }
 
 export default function FlowEditor({ id }: { id: string }) {
@@ -40,14 +47,20 @@ export default function FlowEditor({ id }: { id: string }) {
   const [initial] = useState(() => {
     const doc = readDoc(id);
     if (!doc) return null;
-    return { ...emptyDraft(doc.type), ...(doc.data as Partial<Draft>) } as Draft;
+    const merged = { ...emptyDraft(doc.type), ...((doc.data || {}) as Partial<Draft>) } as Draft;
+    if (!Array.isArray(merged.progress)) merged.progress = [];
+    if (!Array.isArray(merged.evidence)) merged.evidence = [];
+    merged.step = Math.min(Math.max(merged.step || 0, 0), 2);
+    return merged;
   });
   const [draft, setDraft] = useState<Draft | null>(initial);
   const [errors, setErrors] = useState<Errors>({});
   const [savedAt, setSavedAt] = useState<string | null>(null);
   const [saveFailed, setSaveFailed] = useState(false);
+  const [customEvidence, setCustomEvidence] = useState("");
   const ref = useRef<Draft | null>(initial);
   const topRef = useRef<HTMLDivElement>(null);
+  const router = useRouter();
 
   if (!draft) {
     return (
@@ -60,9 +73,11 @@ export default function FlowEditor({ id }: { id: string }) {
   }
 
   const cert = draft.type === "certified";
-  const steps = STEPS[draft.type];
-  const step = Math.min(draft.step, steps.length - 1);
-  const last = steps.length - 1;
+  const step = draft.step;
+  const ex = EXAMPLES[draft.purpose] || {};
+  const eg = (k: keyof typeof ex, fallback = "") => (ex[k] ? `예: ${ex[k]}` : fallback);
+  const tone = checkTone(draft);
+  const checks = wCheck(draft);
 
   const update = (fn: (d: Draft) => Draft) => {
     const next = fn(ref.current as Draft);
@@ -72,318 +87,315 @@ export default function FlowEditor({ id }: { id: string }) {
     if (t) { setSavedAt(t); setSaveFailed(false); } else setSaveFailed(true);
     if (Object.keys(errors).length) setErrors(validateStep(next, next.step));
   };
-
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => update((d) => ({ ...d, [key]: value }));
 
-  const goTo = (n: number) => {
-    update((d) => ({ ...d, step: n }));
-    setErrors({});
-    requestAnimationFrame(() => topRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
-  };
+  const scrollTop = () => requestAnimationFrame(() => topRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  const goTo = (n: number) => { update((d) => ({ ...d, step: n })); setErrors({}); scrollTop(); };
+
+  const focusFirstError = () =>
+    requestAnimationFrame(() => {
+      const el = document.querySelector<HTMLElement>(".flow .has-error input, .flow .has-error textarea, .flow .has-error");
+      el?.scrollIntoView({ behavior: "smooth", block: "center" });
+      el?.focus?.({ preventScroll: true });
+    });
 
   const next = () => {
     const e = validateStep(draft, step);
-    if (Object.keys(e).length) {
-      setErrors(e);
-      requestAnimationFrame(() => {
-        const el = document.querySelector<HTMLElement>(".has-error input, .has-error textarea, .has-error button, .has-error");
-        el?.scrollIntoView({ behavior: "smooth", block: "center" });
-        if (el && "focus" in el) el.focus({ preventScroll: true });
-      });
-      return;
-    }
+    if (Object.keys(e).length) { setErrors(e); focusFirstError(); return; }
     goTo(step + 1);
   };
 
-  /* ── 단계별 화면 ───────────────── */
-  const body = (() => {
-    switch (step) {
-      case 0: {
-        const list = PURPOSES[draft.type];
-        return (
-          <>
-            <fieldset className={`field${errors.purpose ? " has-error" : ""}`}>
-              <legend className="label">{cert ? "어떤 내용의 내용증명인가요?" : "어떤 민원인가요?"}<span className="req">필수</span></legend>
-              <div className="radio-cards">
-                {list.map((p) => (
-                  <label key={p.key} className={`radio-card${draft.purpose === p.key ? " is-checked" : ""}`}>
-                    <input type="radio" name="purpose" value={p.key} checked={draft.purpose === p.key} onChange={() => set("purpose", p.key)} />
-                    <span>
-                      <strong>{p.label}</strong>
-                      <small>{p.desc}</small>
-                    </span>
-                  </label>
-                ))}
-              </div>
-              {errors.purpose && <p className="error-text" role="alert"><Icon name="alert" size={16} /> {errors.purpose}</p>}
-            </fieldset>
-            {draft.purpose === "other" && (
-              <Field id="purposeOther" label="내용을 한 줄로 적어 주세요" required error={errors.purposeOther}>
-                <TextInput id="purposeOther" value={draft.purposeOther} onChange={(v) => set("purposeOther", v)} placeholder={cert ? "예: 공사 소음 관련 사실 통지" : "예: 버스정류장 안내판 정보 수정 요청"} error={errors.purposeOther} />
-              </Field>
-            )}
-          </>
-        );
-      }
-      case 1: {
-        const items: { key: keyof Draft["ack"]; title: string; desc: string }[] = [
-          { key: "scope", title: "법률 판단은 하지 않아요", desc: "권리·위법성·승소 가능성·법적 기한은 판단하지 않고, 적어 주신 사실로 서식만 정리해요. 다툼이 크면 대한법률구조공단(국번 없이 132) 등 무료 상담을 먼저 이용하세요." },
-          { key: "privacy", title: "민감정보는 적지 않을게요", desc: "주민등록번호·계좌 비밀번호·인증번호는 문서에 필요하지 않아요. 입력한 내용은 이 기기에만 저장돼요." },
-          { key: "review", title: "초안은 제가 직접 확인할게요", desc: "AI가 다듬은 문장도 사실과 다른지 직접 확인하고, 보내거나 접수하는 일은 제가 해요." },
-        ];
-        return (
-          <fieldset className={`field${errors.ack ? " has-error" : ""}`}>
-            <legend className="label">작성 전에 확인해 주세요<span className="req">필수</span></legend>
-            <div className="ack-list">
-              {items.map((it) => (
-                <label key={it.key} className={`ack-item${draft.ack[it.key] ? " is-checked" : ""}`}>
-                  <input type="checkbox" checked={draft.ack[it.key]} onChange={(e) => set("ack", { ...draft.ack, [it.key]: e.target.checked })} />
-                  <span><strong>{it.title}</strong><small>{it.desc}</small></span>
-                </label>
-              ))}
+  const finish = () => {
+    const e1 = validateStep(draft, 1);
+    if (Object.keys(e1).length) {
+      update((d) => ({ ...d, step: 1 }));
+      setErrors(e1);
+      setTimeout(focusFirstError, 60);
+      return;
+    }
+    const e2 = validateStep(draft, 2);
+    if (Object.keys(e2).length) { setErrors(e2); focusFirstError(); return; }
+    const list = loadDocs();
+    const i = list.findIndex((x) => x.id === id);
+    if (i >= 0) { list[i] = { ...list[i], status: "review", updatedAt: new Date().toISOString() }; saveDocs(list); }
+    router.push("/documents");
+  };
+
+  const applyAi = (r: AiResult, mode: "empty" | "all", source: string) =>
+    update((d) => {
+      const pick = (cur: string, nv: string) => (nv && (mode === "all" || !cur.trim()) ? nv : cur);
+      const useDate = !!r.whenDate && (mode === "all" || (!d.whenDate && !d.whenUnknown));
+      const progress = r.progress.length && (mode === "all" || !d.progress.some((p) => p.text.trim()))
+        ? r.progress.map((p) => ({ id: uid(), date: p.date, dateUnknown: !p.date, text: p.text }))
+        : d.progress;
+      return {
+        ...d,
+        who: pick(d.who, r.who), where: pick(d.where, r.where), what: pick(d.what, r.what),
+        why: pick(d.why, r.why), damage: pick(d.damage, r.damage),
+        whenDate: useDate ? r.whenDate : d.whenDate,
+        whenUnknown: useDate ? false : d.whenUnknown,
+        progress,
+        request: { ...d.request, text: pick(d.request.text, r.request), amount: cert ? pick(d.request.amount, r.amount) : d.request.amount },
+        aiSource: source,
+      };
+    });
+
+  /* ── 화면 ─────────────────────── */
+  let body: React.ReactNode = null;
+
+  if (step === 0) {
+    body = (
+      <>
+        <fieldset className={`field${errors.purpose ? " has-error" : ""}`}>
+          <legend className="label">어떤 상황인가요?<span className="req">필수</span></legend>
+          <div className="radio-cards">
+            {PURPOSES[draft.type].map((p) => (
+              <label key={p.key} className={`radio-card${draft.purpose === p.key ? " is-checked" : ""}`}>
+                <input type="radio" name="purpose" checked={draft.purpose === p.key} onChange={() => set("purpose", p.key)} />
+                <span><strong>{p.label}</strong><small>{p.desc}</small></span>
+              </label>
+            ))}
+          </div>
+          <ErrorText msg={errors.purpose} />
+        </fieldset>
+        {draft.purpose === "other" && (
+          <Field id="purposeOther" label="문서 제목으로 쓸 한 줄" required error={errors.purposeOther}>
+            <TextInput id="purposeOther" value={draft.purposeOther} onChange={(v) => set("purposeOther", v)} placeholder={cert ? "예: 공사 소음 관련 사실 통지" : "예: 버스정류장 안내판 정보 수정 요청"} error={errors.purposeOther} />
+          </Field>
+        )}
+      </>
+    );
+  }
+
+  if (step === 1) {
+    const setP = (pid: string, patch: Partial<Draft["progress"][number]>) => set("progress", draft.progress.map((f) => (f.id === pid ? { ...f, ...patch } : f)));
+    const presets = EVIDENCE_PRESETS[draft.type];
+    const toggleEv = (v: string) => set("evidence", draft.evidence.includes(v) ? draft.evidence.filter((x) => x !== v) : [...draft.evidence, v]);
+    const addCustom = () => { const v = customEvidence.trim(); if (v && !draft.evidence.includes(v)) set("evidence", [...draft.evidence, v]); setCustomEvidence(""); };
+    body = (
+      <>
+        <AiOrganizer type={draft.type} purpose={draft.purpose} initialText={draft.aiSource} onApply={applyAi} />
+
+        <div className="w-meter" aria-label="육하원칙 채움 현황">
+          {checks.map((c) => (
+            <span key={c.key} className={`w-chip${c.ok ? " ok" : ""}`}>
+              {c.ok ? <Icon name="check" size={14} /> : <span className="w-dot" aria-hidden />}
+              {c.label}<span className="sr-only">{c.ok ? " 채움" : " 비어 있음"}</span>
+            </span>
+          ))}
+        </div>
+
+        <section className="form-group">
+          <h3 className="form-group-title"><span className="step-pill">1</span>처음에 무슨 일이 있었나요? <small>발단</small></h3>
+          <Field id="who" label="누가 · 상대방" required={cert} hint={cert ? "이 문서를 받을 사람이나 업체예요." : "원인을 제공한 쪽을 알면 적어 주세요. 모르면 비워 두세요."} error={errors.who}>
+            <TextInput id="who" value={draft.who} onChange={(v) => set("who", v)} placeholder={eg("who", cert ? "예: 집주인 김○○" : "예: 인근 공사 현장")} error={errors.who} hint="x" />
+          </Field>
+          <div className={`field${errors.when ? " has-error" : ""}`}>
+            <label className="label" htmlFor="whenDate">언제 · 처음 문제가 생긴 날<span className="req">필수</span></label>
+            <div className="date-row">
+              <input id="whenDate" type="date" className="input input-date" value={draft.whenUnknown ? "" : draft.whenDate} disabled={draft.whenUnknown} onChange={(e) => set("whenDate", e.target.value)} />
+              <label className="mini-check">
+                <input type="checkbox" checked={draft.whenUnknown} onChange={(e) => update((d) => ({ ...d, whenUnknown: e.target.checked, whenDate: e.target.checked ? "" : d.whenDate }))} />
+                날짜 모름
+              </label>
             </div>
-            {errors.ack && <p className="error-text" role="alert"><Icon name="alert" size={16} /> {errors.ack}</p>}
-          </fieldset>
-        );
-      }
-      case 2:
-        return (
-          <>
-            <section className="form-group">
-              <h3 className="form-group-title">{cert ? "보내는 사람 (본인)" : "신청인 (본인)"}</h3>
-              <Field id="sender.name" label="이름" required error={errors["sender.name"]}>
-                <TextInput id="sender.name" value={draft.sender.name} onChange={(v) => set("sender", { ...draft.sender, name: v })} autoComplete="name" placeholder="홍길동" error={errors["sender.name"]} />
-              </Field>
-              <Field id="sender.address" label="주소" required={cert} hint={cert ? "내용증명에는 보내는 사람 주소가 들어가요." : undefined} error={errors["sender.address"]}>
-                <TextInput id="sender.address" value={draft.sender.address} onChange={(v) => set("sender", { ...draft.sender, address: v })} autoComplete="street-address" placeholder="예: 서울시 ○○구 ○○로 12, 101동 1001호" error={errors["sender.address"]} />
-              </Field>
-              <Field id="sender.phone" label="연락처" required={!cert} hint={cert ? "상대방이 연락할 수 있도록 넣고 싶을 때만 적어 주세요." : "기관이 처리 결과를 알려 줄 연락처예요."} error={errors["sender.phone"]}>
-                <TextInput id="sender.phone" type="tel" inputMode="tel" value={draft.sender.phone} onChange={(v) => set("sender", { ...draft.sender, phone: v })} autoComplete="tel" placeholder="010-0000-0000" error={errors["sender.phone"]} />
-              </Field>
-            </section>
-            {cert ? (
-              <section className="form-group">
-                <h3 className="form-group-title">받는 사람 (상대방)</h3>
-                <Field id="receiver.name" label="이름 또는 상호" required error={errors["receiver.name"]}>
-                  <TextInput id="receiver.name" value={draft.receiver.name} onChange={(v) => set("receiver", { ...draft.receiver, name: v })} placeholder="예: 김○○ / ○○부동산" error={errors["receiver.name"]} />
-                </Field>
-                <Field id="receiver.address" label="주소" required error={errors["receiver.address"]}>
-                  <TextInput id="receiver.address" value={draft.receiver.address} onChange={(v) => set("receiver", { ...draft.receiver, address: v })} placeholder="상대방이 실제로 받을 수 있는 주소" error={errors["receiver.address"]} />
-                </Field>
-              </section>
-            ) : (
-              <section className="form-group">
-                <h3 className="form-group-title">대상 기관</h3>
-                <Field id="agency.name" label="기관 이름" hint="모르면 비워 두세요. 접수할 곳은 기관 누리집·국민신문고에서 직접 확인해요.">
-                  <TextInput id="agency.name" value={draft.agency.name} onChange={(v) => set("agency", { ...draft.agency, name: v })} placeholder="예: ○○구청" hint="x" />
-                </Field>
-                <Field id="agency.dept" label="담당 부서">
-                  <TextInput id="agency.dept" value={draft.agency.dept} onChange={(v) => set("agency", { ...draft.agency, dept: v })} placeholder="예: 교통행정과" />
-                </Field>
-              </section>
-            )}
-            <SensitiveNote value={`${draft.sender.name} ${draft.sender.address} ${draft.receiver.name} ${draft.receiver.address}`} />
-          </>
-        );
-      case 3: {
-        const timeline = sortedFacts(draft.facts);
-        const setFact = (fid: string, patch: Partial<Draft["facts"][number]>) =>
-          set("facts", draft.facts.map((f) => (f.id === fid ? { ...f, ...patch } : f)));
-        return (
-          <>
-            {!cert && (
-              <Field id="place" label="일이 생긴 장소" required hint="주소나 눈에 띄는 건물 이름처럼, 기관이 찾을 수 있게 적어 주세요." error={errors.place}>
-                <TextInput id="place" value={draft.place} onChange={(v) => set("place", v)} placeholder="예: ○○동 ○○초등학교 정문 앞 횡단보도" error={errors.place} hint="x" />
-              </Field>
-            )}
-            <div className={`field${errors.facts ? " has-error" : ""}`}>
-              <p className="label" style={{ marginBottom: 4 }}>일어난 일<span className="req">필수</span></p>
-              <p className="hint">한 칸에 한 가지 일만, 있었던 그대로 적어 주세요. 추측이나 감정 표현은 빼는 게 좋아요.</p>
-              <ol className="fact-list">
-                {draft.facts.map((f, i) => (
-                  <li key={f.id} className={`fact-item${errors[`fact.${f.id}`] ? " has-error" : ""}`}>
-                    <div className="fact-head">
-                      <span className="fact-no">{i + 1}</span>
-                      <label className="sr-only" htmlFor={`fd-${f.id}`}>{i + 1}번 날짜</label>
-                      <input id={`fd-${f.id}`} type="date" className="input input-date" value={f.dateUnknown ? "" : f.date} disabled={f.dateUnknown} onChange={(e) => setFact(f.id, { date: e.target.value })} />
-                      <label className="mini-check">
-                        <input type="checkbox" checked={f.dateUnknown} onChange={(e) => setFact(f.id, { dateUnknown: e.target.checked, date: e.target.checked ? "" : f.date })} />
-                        날짜 모름
-                      </label>
-                      {draft.facts.length > 1 && (
-                        <button type="button" className="icon-btn icon-btn-muted" aria-label={`${i + 1}번 일 지우기`} onClick={() => set("facts", draft.facts.filter((x) => x.id !== f.id))}>
-                          <Icon name="x" size={18} />
-                        </button>
-                      )}
-                    </div>
-                    <label className="sr-only" htmlFor={`ft-${f.id}`}>{i + 1}번 내용</label>
-                    <textarea id={`ft-${f.id}`} className="input textarea" rows={3} value={f.text} onChange={(e) => setFact(f.id, { text: e.target.value })}
-                      placeholder={i === 0 ? (cert ? "예: 임대차 계약이 끝나 집을 비우고 열쇠를 돌려드렸습니다." : "예: 밤 11시 이후 공사 장비 소리가 계속 났습니다.") : "다음에 일어난 일"} />
-                    {errors[`fact.${f.id}`] && <p className="error-text" role="alert"><Icon name="alert" size={16} /> {errors[`fact.${f.id}`]}</p>}
-                    <SensitiveNote value={f.text} />
-                  </li>
-                ))}
-              </ol>
-              {errors.facts && <p className="error-text" role="alert"><Icon name="alert" size={16} /> {errors.facts}</p>}
-              <button type="button" className="btn btn-outline btn-block" onClick={() => set("facts", [...draft.facts, { id: uid(), date: "", dateUnknown: false, text: "" }])}>
-                <Icon name="plus" size={18} /> 일어난 일 추가
-              </button>
-            </div>
-            {timeline.length > 0 && (
-              <section className="card timeline-card" aria-labelledby="tl">
-                <h3 id="tl" className="form-group-title">날짜순으로 보기</h3>
-                <ol className="timeline">
-                  {timeline.map((f) => (
-                    <li key={f.id}>
-                      <span className={`tl-date${!f.date || f.dateUnknown ? " unknown" : ""}`}>{f.date && !f.dateUnknown ? formatDate(f.date) : "날짜 미상"}</span>
-                      <span className="tl-text">{f.text}</span>
-                    </li>
-                  ))}
-                </ol>
-                <p className="hint" style={{ margin: 0 }}>날짜를 모르는 일은 추측해서 채우지 않고 &lsquo;날짜 미상&rsquo;으로 둬요.</p>
-              </section>
-            )}
-          </>
-        );
-      }
-      case 4:
-        return (
-          <>
-            <Field id="request.text" label={cert ? "상대방에게 요청할 내용" : "기관에 바라는 조치"} required
-              hint={cert ? "무엇을 해 주길 바라는지 구체적으로 적어 주세요." : "어떻게 처리되길 바라는지 적어 주세요."} error={errors["request.text"]}>
-              <TextArea id="request.text" value={draft.request.text} onChange={(v) => set("request", { ...draft.request, text: v })} rows={5}
-                placeholder={cert ? "예: 임대차보증금을 아래 계좌로 돌려주시기 바랍니다. (계좌번호는 초안 편집 때 직접 넣는 것을 권해요)" : "예: 야간 공사 시간을 지켜 줄 것을 시공사에 안내해 주시기 바랍니다."} error={errors["request.text"]} hint="x" />
-              <SensitiveNote value={draft.request.text} />
-            </Field>
-            {cert && (
-              <Field id="request.amount" label="요청 금액" hint="계약서·영수증 등에 적힌 금액을 그대로 적어 주세요. 이자·손해액은 계산하지 않아요." error={errors["request.amount"]}>
-                <div className="input-suffix">
-                  <TextInput id="request.amount" inputMode="numeric" value={draft.request.amount} onChange={(v) => set("request", { ...draft.request, amount: v.replace(/[,\s원]/g, "") })} placeholder="예: 10000000" error={errors["request.amount"]} hint="x" />
-                  <span>원</span>
-                </div>
-                {formatAmount(draft.request.amount) && <p className="hint" style={{ marginTop: 6 }}>{formatAmount(draft.request.amount)}</p>}
-              </Field>
-            )}
-            {!cert && (
-              <fieldset className="field">
-                <legend className="label">회신 받을 방법<span className="opt">선택</span></legend>
-                <div className="seg">
-                  {REPLY_METHODS.map((m) => (
-                    <label key={m} className={`seg-item${draft.request.replyMethod === m ? " is-checked" : ""}`}>
-                      <input type="radio" name="replyMethod" checked={draft.request.replyMethod === m} onChange={() => set("request", { ...draft.request, replyMethod: m })} />
-                      {m}
+            <ErrorText msg={errors.when} />
+          </div>
+          <Field id="where" label="어디서 · 장소" required={!cert} hint={cert ? "계약한 집, 거래한 가게처럼 일이 생긴 곳" : "기관이 찾아갈 수 있게 주소나 눈에 띄는 건물로"} error={errors.where}>
+            <TextInput id="where" value={draft.where} onChange={(v) => set("where", v)} placeholder={eg("where")} error={errors.where} hint="x" />
+          </Field>
+          <Field id="what" label="무엇을 · 무슨 일이 있었나요" required hint="있었던 그대로 한두 문장. 금액·물건이 있으면 함께 적어 주세요." error={errors.what}>
+            <TextArea id="what" value={draft.what} onChange={(v) => set("what", v)} placeholder={eg("what")} rows={3} error={errors.what} hint="x" />
+            <ToneNotes issues={tone} field="what" />
+            <SensitiveNote value={draft.what} />
+          </Field>
+        </section>
+
+        <section className="form-group">
+          <h3 className="form-group-title"><span className="step-pill">2</span>그 뒤 어떻게 됐나요? <small>경과 · 선택</small></h3>
+          <p className="hint">요청한 날, 상대방 답변, 다시 생긴 일처럼 시간 순서로 하나씩 적어 주세요.{ex.how ? ` 예: ${ex.how}` : ""}</p>
+          {draft.progress.length > 0 && (
+            <ol className="fact-list">
+              {draft.progress.map((f, i) => (
+                <li key={f.id} className={`fact-item${errors[`p.${f.id}`] ? " has-error" : ""}`}>
+                  <div className="fact-head">
+                    <span className="fact-no">{i + 1}</span>
+                    <label className="sr-only" htmlFor={`pd-${f.id}`}>경과 {i + 1} 날짜</label>
+                    <input id={`pd-${f.id}`} type="date" className="input input-date" value={f.dateUnknown ? "" : f.date} disabled={f.dateUnknown} onChange={(e) => setP(f.id, { date: e.target.value })} />
+                    <label className="mini-check">
+                      <input type="checkbox" checked={f.dateUnknown} onChange={(e) => setP(f.id, { dateUnknown: e.target.checked, date: e.target.checked ? "" : f.date })} />
+                      날짜 모름
                     </label>
-                  ))}
-                </div>
-              </fieldset>
-            )}
-            <Field id="request.replyBy" label="회신 희망일" hint="법적 기한이 아니라 내가 바라는 날짜예요. 정한 날짜가 없으면 비워 두세요.">
-              <input id="request.replyBy" type="date" className="input input-date" value={draft.request.replyBy} onChange={(e) => set("request", { ...draft.request, replyBy: e.target.value })} />
-            </Field>
-          </>
-        );
-      case 5:
-        return (
-          <>
-            <div className="notice">
-              <Icon name="info" />
-              <div>
-                <strong>자료 목록만 적어요</strong>
-                <p>원본 파일은 올리지 않아요. 문서 끝에 &lsquo;첨부 자료&rsquo; 목록으로 들어가고, 실제 자료는 보낼 때 직접 챙겨 주세요.</p>
-              </div>
-            </div>
-            <ul className="att-list">
-              {draft.attachments.map((a, i) => (
-                <li key={a.id} className={`att-item${errors[`att.${a.id}`] ? " has-error" : ""}`}>
-                  <div className="att-row">
-                    <label className="sr-only" htmlFor={`an-${a.id}`}>{i + 1}번 자료 이름</label>
-                    <input id={`an-${a.id}`} className="input" value={a.name} placeholder="예: 임대차계약서 사본" onChange={(e) => set("attachments", draft.attachments.map((x) => (x.id === a.id ? { ...x, name: e.target.value } : x)))} />
-                    <button type="button" className="icon-btn icon-btn-muted" aria-label={`${i + 1}번 자료 지우기`} onClick={() => set("attachments", draft.attachments.filter((x) => x.id !== a.id))}>
+                    <button type="button" className="icon-btn icon-btn-muted" aria-label={`경과 ${i + 1} 지우기`} onClick={() => set("progress", draft.progress.filter((x) => x.id !== f.id))}>
                       <Icon name="x" size={18} />
                     </button>
                   </div>
-                  <div className="att-row">
-                    <label className="sr-only" htmlFor={`ad-${a.id}`}>{i + 1}번 자료 날짜</label>
-                    <input id={`ad-${a.id}`} type="date" className="input input-date" value={a.date} onChange={(e) => set("attachments", draft.attachments.map((x) => (x.id === a.id ? { ...x, date: e.target.value } : x)))} />
-                    <div className="seg seg-sm" role="radiogroup" aria-label={`${i + 1}번 자료 보유 여부`}>
-                      {[true, false].map((v) => (
-                        <label key={String(v)} className={`seg-item${a.have === v ? " is-checked" : ""}`}>
-                          <input type="radio" name={`have-${a.id}`} checked={a.have === v} onChange={() => set("attachments", draft.attachments.map((x) => (x.id === a.id ? { ...x, have: v } : x)))} />
-                          {v ? "가지고 있음" : "아직 없음"}
-                        </label>
-                      ))}
-                    </div>
-                  </div>
-                  {errors[`att.${a.id}`] && <p className="error-text" role="alert"><Icon name="alert" size={16} /> {errors[`att.${a.id}`]}</p>}
+                  <label className="sr-only" htmlFor={`pt-${f.id}`}>경과 {i + 1} 내용</label>
+                  <textarea id={`pt-${f.id}`} className="input textarea" rows={2} value={f.text} onChange={(e) => setP(f.id, { text: e.target.value })} placeholder="그다음 있었던 일" />
+                  <ErrorText msg={errors[`p.${f.id}`]} />
+                  <ToneNotes issues={tone} field={`p.${f.id}`} />
                 </li>
               ))}
-            </ul>
-            {draft.attachments.length === 0 && <p className="hint">첨부할 자료가 없으면 그냥 다음으로 넘어가도 돼요.</p>}
-            <button type="button" className="btn btn-outline btn-block" onClick={() => set("attachments", [...draft.attachments, { id: uid(), name: "", date: "", have: true }])}>
-              <Icon name="plus" size={18} /> 자료 추가
-            </button>
-          </>
-        );
-      default: {
-        const timeline = sortedFacts(draft.facts);
-        return (
-          <>
-            <Sec onEdit={goTo} title={steps[0]} to={0}><dl className="sum"><Row k={cert ? "목적" : "유형"} v={purposeLabel(draft)} /></dl></Sec>
-            <Sec onEdit={goTo} title={steps[2]} to={2}>
-              <dl className="sum">
-                <Row k={cert ? "보내는 사람" : "신청인"} v={draft.sender.name} />
-                <Row k="주소" v={draft.sender.address} />
-                <Row k="연락처" v={draft.sender.phone} />
-                {cert ? (<><Row k="받는 사람" v={draft.receiver.name} /><Row k="받는 주소" v={draft.receiver.address} /></>)
-                  : (<><Row k="대상 기관" v={draft.agency.name} /><Row k="담당 부서" v={draft.agency.dept} /></>)}
-              </dl>
-            </Sec>
-            <Sec onEdit={goTo} title={steps[3]} to={3}>
-              {!cert && <dl className="sum"><Row k="장소" v={draft.place} /></dl>}
-              <ol className="timeline">
-                {timeline.map((f) => (
-                  <li key={f.id}>
-                    <span className={`tl-date${!f.date || f.dateUnknown ? " unknown" : ""}`}>{f.date && !f.dateUnknown ? formatDate(f.date) : "날짜 미상"}</span>
-                    <span className="tl-text">{f.text}</span>
-                  </li>
-                ))}
-              </ol>
-            </Sec>
-            <Sec onEdit={goTo} title={steps[4]} to={4}>
-              <dl className="sum">
-                <Row k="요청" v={draft.request.text} />
-                {cert && <Row k="금액" v={formatAmount(draft.request.amount)} />}
-                {!cert && <Row k="회신 방법" v={draft.request.replyMethod} />}
-                <Row k="회신 희망일" v={draft.request.replyBy ? formatDate(draft.request.replyBy) : ""} />
-              </dl>
-            </Sec>
-            <Sec onEdit={goTo} title={steps[5]} to={5}>
-              {draft.attachments.length ? (
-                <ul className="list">
-                  {draft.attachments.map((a) => (
-                    <li key={a.id} className="list-item" style={{ minHeight: 44 }}>
-                      <div className="list-item-body">
-                        <div className="list-item-title">{a.name}</div>
-                        <div className="list-item-meta">{a.date ? formatDate(a.date) : "날짜 없음"}</div>
-                      </div>
-                      <span className={`badge ${a.have ? "badge-done" : "badge-review"}`}>{a.have ? "가지고 있음" : "아직 없음"}</span>
-                    </li>
-                  ))}
-                </ul>
-              ) : <p className="card-desc">첨부 자료 없음</p>}
-            </Sec>
-            <div className="notice notice-warn" style={{ marginTop: 16 }}>
-              <Icon name="alert" />
-              <div>
-                <strong>다음 개발 단계에서 이어져요</strong>
-                <p>빠진 칸·날짜/금액 확인·거친 표현 점검(3단계)과 초안 만들기(4단계)가 여기에 연결됩니다. 지금까지 입력한 내용은 저장돼 있어요.</p>
+            </ol>
+          )}
+          <button type="button" className="btn btn-outline btn-block" onClick={() => set("progress", [...draft.progress, { id: uid(), date: "", dateUnknown: false, text: "" }])}>
+            <Icon name="plus" size={18} /> 있었던 일 추가
+          </button>
+        </section>
+
+        <section className="form-group">
+          <h3 className="form-group-title"><span className="step-pill">3</span>이유와 피해 <small>선택</small></h3>
+          <Field id="why" label="왜 · 상대가 댄 이유나 원인" hint="상대가 한 말이나 확인된 원인만 적어 주세요. 짐작은 빼는 게 좋아요.">
+            <TextArea id="why" value={draft.why} onChange={(v) => set("why", v)} placeholder={eg("why", "예: 아직 돈이 없다는 답을 들었습니다.")} rows={2} hint="x" />
+            <ToneNotes issues={tone} field="why" />
+          </Field>
+          <Field id="damage" label={cert ? "피해 상황" : "불편·피해 내용"} hint="돈·시간·건강·생활에 생긴 불편을 사실대로 적어 주세요.">
+            <TextArea id="damage" value={draft.damage} onChange={(v) => set("damage", v)} placeholder={eg("damage")} rows={2} hint="x" />
+            <ToneNotes issues={tone} field="damage" />
+          </Field>
+        </section>
+
+        <section className="form-group">
+          <h3 className="form-group-title"><span className="step-pill">4</span>무엇을 바라나요? <small>요청</small></h3>
+          <Field id="request" label={cert ? "상대방에게 바라는 것" : "기관에 바라는 조치"} required error={errors.request}>
+            <TextArea id="request" value={draft.request.text} onChange={(v) => set("request", { ...draft.request, text: v })} placeholder={eg("request")} rows={3} error={errors.request} />
+            <ToneNotes issues={tone} field="request" />
+            <SensitiveNote value={draft.request.text} />
+          </Field>
+          {cert && (
+            <Field id="amount" label="요청 금액" hint="계약서·영수증에 적힌 금액 그대로. 이자·손해액은 계산하지 않아요." error={errors.amount}>
+              <div className="input-suffix">
+                <TextInput id="amount" inputMode="numeric" value={draft.request.amount} onChange={(v) => set("request", { ...draft.request, amount: v.replace(/[,\s원]/g, "") })} placeholder="예: 10000000" error={errors.amount} hint="x" />
+                <span>원</span>
               </div>
+              {formatAmount(draft.request.amount) && <p className="hint" style={{ marginTop: 6 }}>{formatAmount(draft.request.amount)}</p>}
+            </Field>
+          )}
+          {!cert && (
+            <fieldset className="field">
+              <legend className="label">회신 받을 방법<span className="opt">선택</span></legend>
+              <div className="seg">
+                {REPLY_METHODS.map((m) => (
+                  <label key={m} className={`seg-item${draft.request.replyMethod === m ? " is-checked" : ""}`}>
+                    <input type="radio" name="replyMethod" checked={draft.request.replyMethod === m} onChange={() => set("request", { ...draft.request, replyMethod: m })} />
+                    {m}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          )}
+          <Field id="replyBy" label="회신 희망일" hint="법적 기한이 아니라 내가 바라는 날짜예요.">
+            <input id="replyBy" type="date" className="input input-date" value={draft.request.replyBy} onChange={(e) => set("request", { ...draft.request, replyBy: e.target.value })} />
+          </Field>
+        </section>
+
+        <section className="form-group">
+          <h3 className="form-group-title"><span className="step-pill">5</span>가지고 있는 자료 <small>선택</small></h3>
+          <p className="hint">문서 끝 &lsquo;첨부 자료&rsquo; 목록에 들어가요. 파일은 올리지 않고, 보낼 때 직접 챙겨 주세요.</p>
+          <div className="seg">
+            {[...presets, ...draft.evidence.filter((e) => !presets.includes(e))].map((v) => (
+              <label key={v} className={`seg-item${draft.evidence.includes(v) ? " is-checked" : ""}`}>
+                <input type="checkbox" checked={draft.evidence.includes(v)} onChange={() => toggleEv(v)} />
+                {draft.evidence.includes(v) && <Icon name="check" size={14} />} {v}
+              </label>
+            ))}
+          </div>
+          <div className="att-row" style={{ marginTop: 12 }}>
+            <label className="sr-only" htmlFor="customEv">다른 자료 이름</label>
+            <input id="customEv" className="input" value={customEvidence} placeholder="다른 자료 직접 적기" onChange={(e) => setCustomEvidence(e.target.value)}
+              onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addCustom(); } }} />
+            <button type="button" className="btn btn-outline" onClick={addCustom}>추가</button>
+          </div>
+        </section>
+      </>
+    );
+  }
+
+  if (step === 2) {
+    const required = [
+      { ok: !!draft.sender.name.trim(), label: cert ? "보내는 사람 이름" : "신청인 이름" },
+      ...(cert
+        ? [{ ok: !!draft.sender.address.trim(), label: "보내는 사람 주소" }, { ok: !!draft.receiver.name.trim(), label: "받는 사람 이름" }, { ok: !!draft.receiver.address.trim(), label: "받는 사람 주소" }]
+        : [{ ok: !!draft.sender.phone.trim(), label: "회신 받을 연락처" }]),
+      { ok: !!draft.whenDate || draft.whenUnknown, label: "처음 문제가 생긴 날" },
+      { ok: !!draft.what.trim(), label: "무슨 일이 있었는지" },
+      { ok: !!draft.request.text.trim(), label: "바라는 것" },
+    ];
+    const missingW = checks.filter((c) => !c.ok && !c.optional);
+    body = (
+      <>
+        <section className="form-group">
+          <h3 className="form-group-title">{cert ? "보내는 사람 (본인)" : "신청인 (본인)"}</h3>
+          <Field id="sender.name" label="이름" required error={errors["sender.name"]}>
+            <TextInput id="sender.name" value={draft.sender.name} onChange={(v) => set("sender", { ...draft.sender, name: v })} autoComplete="name" placeholder="홍길동" error={errors["sender.name"]} />
+          </Field>
+          <Field id="sender.address" label="주소" required={cert} hint={cert ? "내용증명에는 보내는 사람 주소가 꼭 들어가요." : undefined} error={errors["sender.address"]}>
+            <TextInput id="sender.address" value={draft.sender.address} onChange={(v) => set("sender", { ...draft.sender, address: v })} autoComplete="street-address" placeholder="예: 서울시 ○○구 ○○로 12, 101동 1001호" error={errors["sender.address"]} />
+          </Field>
+          <Field id="sender.phone" label="연락처" required={!cert} hint={cert ? "넣고 싶을 때만 적어 주세요." : "기관이 처리 결과를 알려 줄 연락처예요."} error={errors["sender.phone"]}>
+            <TextInput id="sender.phone" type="tel" inputMode="tel" value={draft.sender.phone} onChange={(v) => set("sender", { ...draft.sender, phone: v })} autoComplete="tel" placeholder="010-0000-0000" error={errors["sender.phone"]} />
+          </Field>
+        </section>
+        {cert ? (
+          <section className="form-group">
+            <div className="section-head" style={{ marginBottom: 4 }}>
+              <h3 className="form-group-title" style={{ margin: 0 }}>받는 사람 (상대방)</h3>
+              {draft.who && !draft.receiver.name && (
+                <button type="button" className="link-btn" onClick={() => set("receiver", { ...draft.receiver, name: draft.who })}>&lsquo;{draft.who}&rsquo; 가져오기</button>
+              )}
             </div>
-          </>
-        );
-      }
-    }
-  })();
+            <Field id="receiver.name" label="이름 또는 상호" required error={errors["receiver.name"]}>
+              <TextInput id="receiver.name" value={draft.receiver.name} onChange={(v) => set("receiver", { ...draft.receiver, name: v })} placeholder="예: 김○○ / ○○부동산" error={errors["receiver.name"]} />
+            </Field>
+            <Field id="receiver.address" label="주소" required hint="상대방이 실제로 받을 수 있는 주소여야 해요." error={errors["receiver.address"]}>
+              <TextInput id="receiver.address" value={draft.receiver.address} onChange={(v) => set("receiver", { ...draft.receiver, address: v })} placeholder="예: 서울시 ○○구 ○○로 45" error={errors["receiver.address"]} hint="x" />
+            </Field>
+          </section>
+        ) : (
+          <section className="form-group">
+            <h3 className="form-group-title">대상 기관 <small>선택</small></h3>
+            <Field id="agency.name" label="기관 이름" hint="모르면 비워 두세요. 국민신문고는 내용을 보고 담당 기관에 넘겨 줘요.">
+              <TextInput id="agency.name" value={draft.agency.name} onChange={(v) => set("agency", { ...draft.agency, name: v })} placeholder="예: ○○구청" hint="x" />
+            </Field>
+            <Field id="agency.dept" label="담당 부서">
+              <TextInput id="agency.dept" value={draft.agency.dept} onChange={(v) => set("agency", { ...draft.agency, dept: v })} placeholder="예: 교통행정과" />
+            </Field>
+          </section>
+        )}
+        <SensitiveNote value={`${draft.sender.name} ${draft.sender.address} ${draft.receiver.name} ${draft.receiver.address}`} />
+
+        <section className="card check-card" aria-labelledby="chk">
+          <h3 id="chk" className="form-group-title">보내기 전 점검</h3>
+          <ul className="check-list">
+            {required.map((r) => (
+              <li key={r.label} className={r.ok ? "yes" : "no"}><Icon name={r.ok ? "check" : "x"} size={18} />{r.label}{r.ok ? "" : " — 비어 있어요"}</li>
+            ))}
+          </ul>
+          {missingW.length > 0 && (
+            <p className="hint" style={{ marginTop: 8 }}>
+              육하원칙 중 <b>{missingW.map((m) => m.label).join("·")}</b> 칸이 비어 있어요. 꼭 필요하진 않지만 채우면 사건이 더 분명해져요.{" "}
+              <button type="button" className="link-btn" onClick={() => goTo(1)}>채우러 가기</button>
+            </p>
+          )}
+          {tone.length > 0 ? (
+            <div className="tone-box">
+              <p className="tone-title"><Icon name="alert" size={16} /> 표현 점검 {tone.length}건</p>
+              <ul className="tone-list">
+                {tone.map((t, i) => (
+                  <li key={i} className={`tone-${t.level}`}><b>{t.fieldLabel}</b> &lsquo;{t.match}&rsquo; — {t.message}</li>
+                ))}
+              </ul>
+              <button type="button" className="link-btn" onClick={() => goTo(1)}>고치러 가기</button>
+            </div>
+          ) : (
+            <p className="tone-ok"><Icon name="check" size={16} /> 욕설·위협·비방 표현이 없어요.</p>
+          )}
+        </section>
+
+        <DocPreview draft={draft} />
+      </>
+    );
+  }
 
   return (
     <div className="flow" ref={topRef}>
@@ -392,21 +404,21 @@ export default function FlowEditor({ id }: { id: string }) {
         {draft.purpose && <span className="flow-title">{draftTitle(draft)}</span>}
       </div>
 
-      <div className="progress" aria-label={`전체 ${steps.length}단계 중 ${step + 1}단계`}>
-        <div className="progress-bar"><span style={{ width: `${((step + 1) / steps.length) * 100}%` }} /></div>
-        <ol className="progress-steps">
-          {steps.map((s, i) => (
-            <li key={s} className={i < step ? "done" : i === step ? "current" : ""} aria-current={i === step ? "step" : undefined}>
-              <span className="sr-only">{i < step ? "완료: " : i === step ? "현재: " : ""}</span>{s}
-            </li>
-          ))}
-        </ol>
-      </div>
+      <ol className="stepper" aria-label={`전체 3화면 중 ${step + 1}번째`}>
+        {STEPS.map((s, i) => (
+          <li key={s} className={i < step ? "done" : i === step ? "current" : ""} aria-current={i === step ? "step" : undefined}>
+            <button type="button" onClick={() => (i < step ? goTo(i) : undefined)} disabled={i >= step}>
+              <span className="stepper-no">{i < step ? <Icon name="check" size={14} /> : i + 1}</span>
+              <span className="stepper-label">{s}</span>
+            </button>
+          </li>
+        ))}
+      </ol>
 
-      <p className="step-count">{step + 1} / {steps.length}</p>
-      <h1 className="h1">{steps[step]}</h1>
+      <h1 className="h1">{step === 0 ? "어떤 상황인가요?" : step === 1 ? "사건을 차근차근 적어 주세요" : "받는 사람을 적고 초안을 확인해요"}</h1>
+      {step === 1 && <p className="lead" style={{ marginBottom: 16 }}>칸마다 예시를 참고해 아는 만큼만 적어 주세요. 법률 용어는 몰라도 괜찮아요.</p>}
 
-      <form className="flow-body" onSubmit={(e) => { e.preventDefault(); if (step < last) next(); }} noValidate>
+      <form className="flow-body" onSubmit={(e) => { e.preventDefault(); if (step < 2) next(); else finish(); }} noValidate>
         {body}
 
         <div className="flow-actions">
@@ -418,13 +430,9 @@ export default function FlowEditor({ id }: { id: string }) {
             {step > 0 ? (
               <button type="button" className="btn btn-outline" onClick={() => goTo(step - 1)}>이전</button>
             ) : (
-              <Link href="/write" className="btn btn-outline">유형 다시 고르기</Link>
+              <Link href="/write" className="btn btn-outline">처음으로</Link>
             )}
-            {step < last ? (
-              <button type="submit" className="btn btn-primary">{step === last - 1 ? "입력 확인" : "다음"}</button>
-            ) : (
-              <Link href="/documents" className="btn btn-primary">내 문서로</Link>
-            )}
+            <button type="submit" className="btn btn-primary">{step === 0 ? "다음" : step === 1 ? "다음: 받는 사람" : "작성 완료"}</button>
           </div>
         </div>
       </form>
