@@ -3,7 +3,8 @@
 import { useState } from "react";
 import Icon from "../Icon";
 import { Draft, docTitle } from "@/lib/draft";
-import { composeDocument, DocBlock } from "@/lib/compose";
+import { composeDocument } from "@/lib/compose";
+import PaperView from "./PaperView";
 
 function fileBase(d: Draft) {
   const t = new Date();
@@ -11,21 +12,6 @@ function fileBase(d: Draft) {
   return `${docTitle(d).replace(/[^\p{L}\p{N} _-]/gu, "").trim() || "또박서류"}_${ymd}`;
 }
 
-function Paper({ blocks }: { blocks: DocBlock[] }) {
-  return (
-    <article className="paper print-paper">
-      {blocks.map((b, i) => {
-        if (b.kind === "title") return <h4 key={i} className="paper-title">{b.text}</h4>;
-        if (b.kind === "gap") return <div key={i} className="paper-gap" />;
-        if (b.kind === "meta") return <p key={i} className="paper-meta"><span>{b.label}</span>{b.text}</p>;
-        if (b.kind === "heading") return <p key={i} className="paper-heading">{b.text}</p>;
-        if (b.kind === "item") return <p key={i} className="paper-item"><span>{b.label}</span>{b.text}</p>;
-        if (b.kind === "sign") return <p key={i} className="paper-sign">{b.text}</p>;
-        return <p key={i} className="paper-para">{b.text}</p>;
-      })}
-    </article>
-  );
-}
 
 export default function ExportPanel({ draft, ready, onExported }: { draft: Draft; ready: boolean; onExported?: () => void }) {
   const [busy, setBusy] = useState<"" | "pdf3" | "pdf1">("");
@@ -108,7 +94,7 @@ export default function ExportPanel({ draft, ready, onExported }: { draft: Draft
 
       {/* 인쇄 전용 — 화면에는 보이지 않음 */}
       <div className="print-only" aria-hidden>
-        {Array.from({ length: copies }).map((_, i) => <Paper key={i} blocks={blocks} />)}
+        {Array.from({ length: copies }).map((_, i) => <PaperView key={i} blocks={blocks} className="print-paper" />)}
       </div>
     </section>
   );

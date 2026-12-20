@@ -101,9 +101,24 @@ export async function buildPdf(blocks: DocBlock[], copies = 1, title = "또박�
           const label = b.label || "";
           ensure(SIZE.body * LH);
           page.drawText(label, { x: M.x, y: y - SIZE.body, size: SIZE.body, font: bold, color: ink });
-          draw(b.text, { x: M.x + 64 });
+          page.drawText(":", { x: M.x + 66, y: y - SIZE.body, size: SIZE.body, font: reg, color: ink });
+          draw(b.text, { x: M.x + 80 });
           break;
         }
+        case "rule":
+          ensure(14);
+          page.drawLine({ start: { x: M.x, y: y - 6 }, end: { x: A4.w - M.x, y: y - 6 }, thickness: 0.8, color: rgb(0.2, 0.2, 0.2) });
+          y -= 14;
+          break;
+        case "attach": {
+          ensure(SIZE.body * LH);
+          if (b.label) page.drawText(b.label, { x: M.x, y: y - SIZE.body, size: SIZE.body, font: bold, color: ink });
+          draw(b.text, { x: M.x + 40 });
+          break;
+        }
+        case "end":
+          draw(b.text, { align: "right" });
+          break;
         case "heading":
           y -= 6;
           draw(b.text, { font: bold });
@@ -118,7 +133,7 @@ export async function buildPdf(blocks: DocBlock[], copies = 1, title = "또박�
           draw(b.text, { align: "right" });
           break;
         default:
-          draw(b.text, { x: M.x + 12 });
+          draw(b.text, { x: b.label === "indent" ? M.x + 18 : M.x });
       }
     }
 

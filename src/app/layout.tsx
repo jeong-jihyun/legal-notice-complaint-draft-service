@@ -1,5 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";
+import "@fontsource/noto-serif-kr/400.css";
+import "@fontsource/noto-serif-kr/700.css";
 import "./globals.css";
 import AppShell from "@/components/AppShell";
 
@@ -13,7 +15,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#2563EB",
+  themeColor: "#14264A",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

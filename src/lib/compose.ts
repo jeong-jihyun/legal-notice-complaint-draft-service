@@ -1,6 +1,6 @@
 // 입력값으로 내용증명·행정민원 초안을 조립한다(규칙 기반).
 // 이용자가 쓴 문장을 그대로 쓰고, 연결 문구와 서식만 붙인다. 없는 사실·법령·금액은 만들지 않는다.
-import { Draft, docTitle, formatAmount, sortedProgress } from "./draft";
+import { Draft, docTitle, sortedProgress } from "./draft";
 
 export function koDate(iso: string) {
   if (!iso) return "";
@@ -32,9 +32,39 @@ export function wa(word: string) {
 }
 
 export interface DocBlock {
-  kind: "title" | "meta" | "heading" | "para" | "item" | "sign" | "gap";
+  kind: "title" | "meta" | "heading" | "para" | "item" | "sign" | "gap" | "rule" | "attach" | "end";
   text: string;
   label?: string;
+}
+
+// 금액을 한글로 (예: 10000000 → 일천만). 정식 문서의 '금 일천만원정(₩10,000,000)' 표기용.
+export function amountKorean(v: string) {
+  if (!/^\d+$/.test(v) || v.length > 16) return "";
+  const digits = ["", "일", "이", "삼", "사", "오", "육", "칠", "팔", "구"];
+  const small = ["", "십", "백", "천"];
+  const big = ["", "만", "억", "조"];
+  let n = v.replace(/^0+/, "");
+  if (!n) return "영";
+  let out = "";
+  let g = 0;
+  while (n.length) {
+    const chunk = n.slice(-4);
+    n = n.slice(0, -4);
+    let part = "";
+    [...chunk].reverse().forEach((d, i) => {
+      const k = Number(d);
+      if (k) part = digits[k] + small[i] + part;
+    });
+    if (part) out = part + big[g] + out;
+    g++;
+  }
+  return out;
+}
+
+export function dotDate(iso: string) {
+  if (!iso) return "";
+  const [y, m, d] = iso.split("-").map(Number);
+  return y && m && d ? `${y}. ${m}. ${d}.` : "";
 }
 
 export function composeDocument(d: Draft, today = new Date()): DocBlock[] {
@@ -42,64 +72,76 @@ export function composeDocument(d: Draft, today = new Date()): DocBlock[] {
   const out: DocBlock[] = [];
   const todayIso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
   const progress = sortedProgress(d.progress);
-  const amount = formatAmount(d.request.amount);
-  const whenTxt = d.whenUnknown || !d.whenDate || mentionsDate(d.what, d.whenDate) ? "" : `${koDate(d.whenDate)}`;
+  const amount = /^\d+$/.test(d.request.amount) ? d.request.amount : "";
+  const whenTxt = d.whenUnknown || !d.whenDate || mentionsDate(d.what, d.whenDate) ? "" : koDate(d.whenDate);
+  const letters = "가나다라마바사아자차카타파하";
+  let li = 0;
+  const nextLetter = () => `${letters[li++ % letters.length]}.`;
 
-  out.push({ kind: "title", text: cert ? "내 용 증 명" : "민 원 서" });
-  out.push({ kind: "meta", label: "제목", text: docTitle(d) });
-  out.push({ kind: "gap", text: "" });
+  out.push({ kind: "title", text: cert ? "내 용 증 명" : "민 원 신 청 서" });
 
   if (cert) {
-    out.push({ kind: "meta", label: "수신인", text: d.receiver.name || "(받는 사람 이름)" });
-    out.push({ kind: "meta", label: "주소", text: d.receiver.address || "(받는 사람 주소)" });
-    out.push({ kind: "meta", label: "발신인", text: d.sender.name || "(보내는 사람 이름)" });
-    out.push({ kind: "meta", label: "주소", text: d.sender.address || "(보내는 사람 주소)" });
-    if (d.sender.phone) out.push({ kind: "meta", label: "연락처", text: d.sender.phone });
+    out.push({ kind: "meta", label: "수 신 인", text: d.receiver.name || "(받는 사람 이름)" });
+    out.push({ kind: "meta", label: "주    소", text: d.receiver.address || "(받는 사람 주소)" });
+    out.push({ kind: "gap", text: "" });
+    out.push({ kind: "meta", label: "발 신 인", text: d.sender.name || "(보내는 사람 이름)" });
+    out.push({ kind: "meta", label: "주    소", text: d.sender.address || "(보내는 사람 주소)" });
+    if (d.sender.phone) out.push({ kind: "meta", label: "연 락 처", text: d.sender.phone });
   } else {
-    out.push({ kind: "meta", label: "신청인", text: d.sender.name || "(신청인 이름)" });
-    out.push({ kind: "meta", label: "연락처", text: d.sender.phone || "(연락처)" });
-    if (d.sender.address) out.push({ kind: "meta", label: "주소", text: d.sender.address });
+    out.push({ kind: "meta", label: "신 청 인", text: d.sender.name || "(신청인 이름)" });
+    out.push({ kind: "meta", label: "연 락 처", text: d.sender.phone || "(연락처)" });
+    if (d.sender.address) out.push({ kind: "meta", label: "주    소", text: d.sender.address });
     if (d.agency.name || d.agency.dept) out.push({ kind: "meta", label: "대상 기관", text: [d.agency.name, d.agency.dept].filter(Boolean).join(" ") });
   }
-  out.push({ kind: "gap", text: "" });
+  out.push({ kind: "rule", text: "" });
+  out.push({ kind: "meta", label: "제    목", text: `${docTitle(d)}의 건` });
+  out.push({ kind: "rule", text: "" });
 
   let n = 1;
   if (cert) {
-    out.push({ kind: "para", text: `${n++}. 발신인은 ${wa(d.receiver.name || d.who || "귀하")} 관련하여 아래와 같은 사실을 알려 드리고, 요청 사항을 전달합니다.` });
+    out.push({ kind: "para", text: `${n++}. 귀하의 평안을 기원합니다.` });
+    out.push({ kind: "para", text: `${n++}. 발신인은 귀하에게 아래와 같은 사실을 알리고, 다음 사항을 요청하고자 본 서면을 보냅니다.` });
   } else {
-    if (d.where) out.push({ kind: "para", text: `${n++}. 발생 장소: ${d.where.trim()}` });
+    out.push({ kind: "para", text: `${n++}. 신청인은 아래와 같은 불편 사항에 대하여 조치를 요청하고자 본 민원을 신청합니다.` });
+    if (d.where.trim()) out.push({ kind: "para", text: `${n++}. 발생 장소: ${d.where.trim()}` });
   }
 
   out.push({ kind: "heading", text: `${n++}. ${cert ? "사실관계" : "경위"}` });
-  const letters = "가나다라마바사아자차카타파하";
-  let li = 0;
   const startParts = [whenTxt, cert && d.where ? `${d.where.trim()}에서` : "", !cert && d.who ? `${wa(d.who)} 관련하여` : ""].filter(Boolean).join(" ");
-  out.push({ kind: "item", label: `${letters[li++]}.`, text: `${startParts ? startParts + " " : ""}${end(d.what) || "(무슨 일이 있었는지)"}${d.whenUnknown ? " (발생 날짜는 확인되지 않음)" : ""}` });
+  out.push({ kind: "item", label: nextLetter(), text: `${startParts ? startParts + " " : ""}${end(d.what) || "(무슨 일이 있었는지)"}${d.whenUnknown ? " (발생 일자 미상)" : ""}` });
   progress.forEach((f) => {
     const dt = f.date && !f.dateUnknown && !mentionsDate(f.text, f.date) ? `${koDate(f.date)} ` : "";
-    out.push({ kind: "item", label: `${letters[li++ % letters.length]}.`, text: `${dt}${end(f.text)}${f.dateUnknown || !f.date ? " (날짜 미상)" : ""}` });
+    out.push({ kind: "item", label: nextLetter(), text: `${dt}${end(f.text)}${f.dateUnknown || !f.date ? " (일자 미상)" : ""}` });
   });
-  if (d.why.trim()) out.push({ kind: "item", label: `${letters[li++ % letters.length]}.`, text: `이에 대하여 ${end(d.why)}` });
+  if (d.why.trim()) out.push({ kind: "item", label: nextLetter(), text: `이에 대하여 ${end(d.why)}` });
 
   if (d.damage.trim()) {
-    out.push({ kind: "heading", text: `${n++}. ${cert ? "피해 상황" : "불편·피해 내용"}` });
-    out.push({ kind: "para", text: end(d.damage) });
+    out.push({ kind: "heading", text: `${n++}. ${cert ? "피해 상황" : "불편 및 피해 내용"}` });
+    out.push({ kind: "para", text: end(d.damage), label: "indent" });
   }
 
   out.push({ kind: "heading", text: `${n++}. ${cert ? "요청 사항" : "요청 조치"}` });
-  out.push({ kind: "para", text: end(d.request.text) || "(바라는 것)" });
-  if (amount) out.push({ kind: "para", text: `요청 금액: 금 ${amount}` });
-  if (!cert && d.request.replyMethod) out.push({ kind: "para", text: `회신 방법: ${d.request.replyMethod}` });
-  if (d.request.replyBy) out.push({ kind: "para", text: `${koDate(d.request.replyBy)}까지 회신하여 주시기 바랍니다.` });
+  out.push({ kind: "item", label: "가.", text: end(d.request.text) || "(바라는 것)" });
+  let sub = 1;
+  if (amount) out.push({ kind: "item", label: `${letters[sub++]}.`, text: `요청 금액: 금 ${amountKorean(amount)}원정(₩${Number(amount).toLocaleString("ko-KR")})` });
+  if (!cert && d.request.replyMethod) out.push({ kind: "item", label: `${letters[sub++]}.`, text: `회신 방법: ${d.request.replyMethod}` });
+  if (d.request.replyBy) out.push({ kind: "item", label: `${letters[sub++]}.`, text: `${dotDate(d.request.replyBy)}까지 위 사항에 대한 회신을 주시기 바랍니다.` });
+
+  if (cert) {
+    out.push({ kind: "heading", text: `${n++}. 맺음말` });
+    out.push({ kind: "para", text: "발신인은 위 내용을 분명히 하고자 본 서면을 내용증명우편으로 발송합니다.", label: "indent" });
+  }
 
   if (d.evidence.length) {
-    out.push({ kind: "heading", text: `${n++}. 첨부 자료` });
-    d.evidence.forEach((e, i) => out.push({ kind: "item", label: `${i + 1})`, text: e }));
+    out.push({ kind: "gap", text: "" });
+    d.evidence.forEach((e, i) => out.push({ kind: "attach", label: i === 0 ? "붙임" : "", text: `${i + 1}. ${e} 1부.${i === d.evidence.length - 1 ? "  끝." : ""}` }));
+  } else {
+    out.push({ kind: "end", text: "끝." });
   }
 
   out.push({ kind: "gap", text: "" });
-  out.push({ kind: "sign", text: koDate(todayIso) });
-  out.push({ kind: "sign", text: `${cert ? "발신인" : "신청인"}  ${d.sender.name || "(이름)"}  (서명 또는 인)` });
+  out.push({ kind: "sign", text: dotDate(todayIso) });
+  out.push({ kind: "sign", text: `${cert ? "발신인" : "신청인"}   ${d.sender.name || "(이름)"}   (인)` });
   return out;
 }
 
@@ -107,8 +149,12 @@ export function documentToText(blocks: DocBlock[]) {
   return blocks
     .map((b) => {
       if (b.kind === "gap") return "";
+      if (b.kind === "rule") return "────────────────────";
       if (b.kind === "meta") return `${b.label} : ${b.text}`;
       if (b.kind === "item") return `   ${b.label} ${b.text}`;
+      if (b.kind === "attach") return `${b.label ? "붙임  " : "      "}${b.text}`;
+      if (b.kind === "end") return "                              끝.";
+      if (b.kind === "para" && b.label === "indent") return `   ${b.text}`;
       return b.text;
     })
     .join("\n");
