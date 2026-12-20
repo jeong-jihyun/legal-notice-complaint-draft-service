@@ -7,7 +7,7 @@ import Icon from "../Icon";
 import { Field, SensitiveNote, TextArea, TextInput } from "./Fields";
 import {
   Draft, Errors, PURPOSES, STEPS, draftTitle, emptyDraft, formatAmount, purposeLabel,
-  readDoc, saveDraft, sortedFacts, uid, validateStep,
+  readDoc, reviewDraft, saveDraft, sortedFacts, uid, validateStep,
 } from "@/lib/draft";
 import { TYPE_LABEL, formatDate } from "@/lib/storage";
 
@@ -327,8 +327,33 @@ export default function FlowEditor({ id }: { id: string }) {
         );
       default: {
         const timeline = sortedFacts(draft.facts);
+        const findings = reviewDraft(draft);
         return (
           <>
+            <section className="card" aria-labelledby="precheck-title">
+              <div className="section-head" style={{ marginBottom: 8 }}>
+                <h2 id="precheck-title" className="form-group-title" style={{ margin: 0 }}>작성 내용 사전 확인</h2>
+                <span className={`badge ${findings.length ? "badge-review" : "badge-done"}`}>{findings.length ? `${findings.length}건 확인 항목` : "기본 확인 완료"}</span>
+              </div>
+              <p className="hint">입력한 내용에서 누락이나 날짜·자료 관련 확인 사항을 찾습니다. 자동 점검은 법률 판단이나 사실 진위 확인이 아니며, 아래 항목은 직접 검토할 수 있습니다.</p>
+              {findings.length ? (
+                <ul className="list">
+                  {findings.map((finding) => (
+                    <li key={finding.key} className="list-item" style={{ alignItems: "flex-start" }}>
+                      <span className={`badge ${finding.level === "required" ? "badge-review" : "badge-type-b"}`}>{finding.level === "required" ? "누락" : "확인"}</span>
+                      <div className="list-item-body">
+                        <div className="list-item-title">{finding.title}</div>
+                        <p className="list-item-meta">{finding.message}</p>
+                        <button type="button" className="link-btn" onClick={() => goTo(finding.step)}>해당 항목 수정</button>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="card-desc">현재 입력에서 기본 누락이나 날짜·자료 확인 항목을 찾지 못했습니다. 내용의 정확성은 직접 확인해 주세요.</p>
+              )}
+              <p className="hint" style={{ marginTop: 10 }}>확인 항목이 있어도 이 화면에서 입력 내용을 살펴보고 다음 단계로 이동할 수 있습니다. 자동으로 내용을 수정하지 않습니다.</p>
+            </section>
             <Sec onEdit={goTo} title={steps[0]} to={0}><dl className="sum"><Row k={cert ? "목적" : "유형"} v={purposeLabel(draft)} /></dl></Sec>
             <Sec onEdit={goTo} title={steps[2]} to={2}>
               <dl className="sum">
