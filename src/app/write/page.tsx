@@ -30,7 +30,7 @@ export default function WritePage() {
 
       <div className="choice-grid" role="list">
         {TYPES.map((t) => (
-          <div key={t.key} role="listitem" className="choice" style={{ cursor: "default" }}>
+          <div key={t.key} role="listitem" className={`choice ${t.key === "certified" ? "type-a" : "type-b"}`} style={{ cursor: "default" }}>
             <span className="choice-icon"><Icon name={t.icon} size={24} /></span>
             <span className="choice-body">
               <span className="card-title" style={{ display: "block" }}>{t.title}</span>

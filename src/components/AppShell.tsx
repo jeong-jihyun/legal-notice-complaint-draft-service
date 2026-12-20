@@ -15,6 +15,7 @@ const TITLES: Record<string, string> = {
   "/write": "서류 작성",
   "/documents": "내 문서",
   "/guide": "이용안내",
+  "/palette": "색상 샘플",
 };
 
 function isActive(path: string, href: string) {
