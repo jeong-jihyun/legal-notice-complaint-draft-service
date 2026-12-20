@@ -76,7 +76,8 @@ export async function POST(req: Request) {
 - 이 상황에서 확인할 사실 목록: ${CHECKLIST[str(b.purpose, 20)] || "육하원칙 각 항목의 구체적 사실"}
 - 위 목록 중 문서에 없거나 모호한 것을 골라 질문한다. 질문은 최소 2개, 최대 5개, 중요한 순서로. 문서에 이미 분명히 있는 내용은 묻지 않는다.
 - 질문이 0개인 경우는 위 목록이 모두 문서에 분명히 있을 때뿐이다.
-- 이름·주소·연락처·주민번호·계좌번호는 묻지 않는다.
+- 이름·주소·연락처·주민등록번호·계좌번호·카드번호 등 개인정보는 절대 묻지 않는다. 돈을 받을 방법은 '계좌 이체·현금' 같은 방식만 묻는다.
+- why는 '사건을 읽는 사람이 무엇을 더 분명히 알 수 있는지'만 쉬운 말로 적는다. 적법·위법·의무·권리·효력·책임·소송 같은 법률 표현을 쓰지 않는다.
 - 각 질문에 왜 필요한지(why)와 답 예시(example)를 짧게 붙인다. 예시는 실제 사실처럼 단정하지 말고 '예: ~' 형태.
 - field는 답이 들어갈 칸: who, where, what, why, damage, request, progress 중 하나.
 형식:
@@ -93,5 +94,11 @@ export async function POST(req: Request) {
     ? d.questions.slice(0, 5).map((q) => q as Record<string, unknown>).filter((q) => str(q.question))
         .map((q, i) => ({ id: `q${i + 1}`, field: [...FIELDS, "progress"].includes(q.field as string) ? (q.field as string) : "what", question: str(q.question, 300), why: str(q.why, 300), example: str(q.example, 300) }))
     : [];
-  return NextResponse.json({ summary: str(d.summary, 400), questions });
+  // 개인정보를 묻거나 법률 판단처럼 읽히는 문장은 서버에서 한 번 더 거른다.
+  const PII = /(계좌\s*번호|계좌번호|주민|카드\s*번호|연락처|전화번호|휴대폰|주소|이메일)/;
+  const LEGAL = /(적법|위법|불법|의무|권리|효력|책임|소송|승소|패소|법적)/;
+  const safe = questions
+    .filter((q) => !PII.test(q.question) && !PII.test(q.example))
+    .map((q) => ({ ...q, why: LEGAL.test(q.why) ? "사건을 읽는 사람이 상황을 더 분명하게 알 수 있어요." : q.why }));
+  return NextResponse.json({ summary: LEGAL.test(str(d.summary)) ? "" : str(d.summary, 400), questions: safe });
 }
