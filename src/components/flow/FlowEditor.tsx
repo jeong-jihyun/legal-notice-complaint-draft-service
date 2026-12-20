@@ -389,7 +389,7 @@ export default function FlowEditor({ id }: { id: string }) {
     <div className="flow" ref={topRef}>
       <div className="flow-head">
         <span className={`badge ${cert ? "badge-type-a" : "badge-type-b"}`}>{TYPE_LABEL[draft.type]}</span>
-        <span className="flow-title">{draftTitle(draft)}</span>
+        {draft.purpose && <span className="flow-title">{draftTitle(draft)}</span>}
       </div>
 
       <div className="progress" aria-label={`전체 ${steps.length}단계 중 ${step + 1}단계`}>
